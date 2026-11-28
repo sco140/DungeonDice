@@ -12,6 +12,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler
 {
     [SerializeField]
     private BaseCharacters m_baseCharacter;
+    public GameObject m_objSkillMenuPosition;
 
     private BaseSkill[] m_lstSkills;
     private int m_health;

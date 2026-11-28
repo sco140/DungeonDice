@@ -90,8 +90,7 @@ namespace GameUtility
         protected override void RegisterEffect()
         {
             // Implementation for registering armor effect
-            EventManager.Register(
-                EventNames.BeforeDamageApplied,
+            EventManager.Register(EventNames.BeforeDamageApplied,
                 new EventHandler<EventMessage>(TriggerEffect));
         }
 

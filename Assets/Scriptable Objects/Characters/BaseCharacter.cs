@@ -5,7 +5,7 @@ using UnityEngine;
 [CreateAssetMenu(
 	fileName = "Characters",
 	menuName = "Scriptable Objects/Characters")]
-public abstract class BaseCharacters : ScriptableObject
+public class BaseCharacters : ScriptableObject
 {
 	[Range(0, 100)]
 	public uint m_nHealth = 50;
@@ -17,11 +17,4 @@ public abstract class BaseCharacters : ScriptableObject
     /// @Key - The Event name that will be used to trigger the skill.
     /// </summary>
     private Dictionary<string, List<BaseSkill>> m_dPassiveEffects;
-	public virtual void OnValidate()
-	{
-		if (m_nHealth > 100)
-		{
-			m_nHealth = 100;
-		}
-	}
 }

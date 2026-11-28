@@ -60,8 +60,8 @@ public class ConditionData
 public class ConditionalEffect : BaseSkillEffect
 {
     List<ConditionData> m_conditionalEffects = new();
-    List<BaseSkillEffect> m_conditionMetEffect;
-    List<BaseSkillEffect> m_baseEffect;
+    List<BaseSkillEffect> m_conditionMetEffect = new();
+    List<BaseSkillEffect> m_baseEffect = new();
     bool m_conditionMet = false;
     void CheckCondition(EventMessage message)
     {
@@ -87,8 +87,7 @@ public class ConditionalEffect : BaseSkillEffect
     public void AddConditionalEffect(
         ConditionData condition)
     {
-        EventManager.Register(
-            condition.eventName, 
+        EventManager.Register(condition.eventName, 
             new EventHandler<EventMessage>(CheckCondition));
 
         m_conditionalEffects.Add(condition);
@@ -131,8 +130,7 @@ public class ConditionalEffect : BaseSkillEffect
     {
         foreach (var condition in m_conditionalEffects)
         {
-            EventManager.Unregister<EventMessage>(
-                condition.eventName,
+            EventManager.Unregister<EventMessage>(condition.eventName,
                 CheckCondition);
         }
     }

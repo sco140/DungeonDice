@@ -63,9 +63,6 @@ public class PlayerTeamManager : MonoBehaviour
         }
 
         Instance = this;
-        // Register event handlers for resource updates.
-        EventManager.Register(EventNames.ResourceUIUpdate,
-            new GameUtility.EventHandler<Event_ResourceUpdate>(UpdateResources));
     }
 
     private void Start()
@@ -96,7 +93,7 @@ public class PlayerTeamManager : MonoBehaviour
     public static void UpdateResources(Event_ResourceUpdate eventData)
     {
         // Send the event to all listeners to update affect this value.
-        EventManager.TriggerEvent("BeforeResourceUpdate", eventData);
+        EventManager.TriggerEvent(EventNames.BeforeResourceUpdate, eventData);
 
         // Applying all changes to the skill resources
         // after all listeners have had a chance to modify them.
@@ -104,15 +101,22 @@ public class PlayerTeamManager : MonoBehaviour
         Instance.m_blue = eventData.blue;
         Instance.m_yellow = eventData.yellow;
 
-        EventManager.TriggerEvent("ResourceUIUpdate", eventData);
+        EventManager.TriggerEvent(EventNames.ResourceUIUpdate, eventData);
 
         // Send the event to all listeners to update affect this value.
-        EventManager.TriggerEvent("AfterResourceUpdate", eventData);
+        EventManager.TriggerEvent(EventNames.AfterResourceUpdate, eventData);
     }
 
     public bool TryGetUnit(int unitId, out GameObject unit)
     {
-        throw new NotImplementedException();
+        if (unitId < 0 || unitId >= m_PlayerUnitController.Length)
+        {
+            Debug.LogError($"Unit ID {unitId} is out of bounds for PlayerUnitController array.");
+            unit = null;
+            return false;
+        }
+        unit = m_PlayerUnitController[unitId].gameObject;
+        return true;
     }
 
     public static void MoveSkillMenu(PlayerUnitController playerUnitController)
