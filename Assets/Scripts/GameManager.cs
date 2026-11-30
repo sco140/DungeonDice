@@ -8,6 +8,7 @@ public enum UnitType
     ENEMY = 1,
     MAX
 }
+[RequireComponent(typeof(EventManager), typeof(UnitInteractionHandler))]
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
