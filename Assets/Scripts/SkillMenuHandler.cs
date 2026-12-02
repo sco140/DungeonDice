@@ -15,8 +15,6 @@ public class SkillMenuHandler : MonoBehaviour
             Debug.LogError("SkillMenuHandler: Canvas component is missing.");
             gameObject.SetActive(false);
         }
-        EventManager.Register(EventNames.UnitClicked,
-            new EventHandler<UnitClickedEventData>(OnUnitClicked));
         EventManager.Register(EventNames.CancelClicked,
             new EventHandler(OnCancelClicked));
     }
@@ -42,8 +40,7 @@ public class SkillMenuHandler : MonoBehaviour
 
         if (unit.TryGetComponent(out UnitController playerUnitController))
         {
-            SetPosition(playerUnitController.m_objSkillMenuPosition.transform.position);
-            DisplaySkillMenu(playerUnitController);
+            MoveToUnit(playerUnitController);
         }
         else
         {
@@ -93,9 +90,13 @@ public class SkillMenuHandler : MonoBehaviour
 
         m_Canvas.enabled = true;
     }
-
     public void HideSkillMenu()
     {
         m_Canvas.enabled = false;
+    }
+    public void MoveToUnit(UnitController unit)
+    {
+        SetPosition(unit.m_objSkillMenuPosition.transform.position);
+        DisplaySkillMenu(unit);
     }
 }

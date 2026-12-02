@@ -119,10 +119,12 @@ public class PlayerTeamManager : MonoBehaviour
         return true;
     }
 
-    public static void MoveSkillMenu(PlayerUnitController playerUnitController)
+    public static void MoveSkillMenu(UnitController unit)
     {
         Instance.m_UiSkillMenu.SetActive(true);
 
+        Instance.m_UiSkillMenu.transform.position = 
+            unit.m_objSkillMenuPosition.transform.position;
     }
     /// <summary>
     /// Gets the index of the specified player unit controller in the team.

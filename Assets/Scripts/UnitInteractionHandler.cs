@@ -53,8 +53,14 @@ public class UnitInteractionHandler : MonoBehaviour
 
     private void HandleDefaultInteraction(UnitClickedEventData eventData)
     {
-        // Implement default interaction logic here
-        Debug.Log($"Default interaction with unit ID: {eventData.unitId}, Type: {eventData.unitType}");
+        if (GameManager.Instance.TryGetUnit(
+            eventData.unitType, 
+            eventData.unitId, 
+            out GameObject unit))
+        {
+            // Implement default interaction logic here
+            Debug.Log($"Default interaction with unit ID: {eventData.unitId}, Type: {eventData.unitType}");
+        }
     }
 
     private void HandleTargetInteraction(UnitClickedEventData eventData)

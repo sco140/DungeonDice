@@ -111,12 +111,12 @@ public class GameManager : MonoBehaviour
             Debug.LogError("GetUnitId called with a null unit.");
             return -1;
         }
-        var playerController = unit as PlayerUnitController;
-        if (playerController != null)
+        if (unit is PlayerUnitController playerController)
         {
             return PlayerTeamManager.Instance.GetUnitId(playerController);
         }
         // If you have an EnemyUnitController, you can add similar logic here.
+        // TODO: Check UnitInteractionHandler for enemy unit retrieval and ID fetching code if needed.
         // var enemyController = unit.GetComponent<EnemyUnitController>();
         // if (enemyController != null)
         // {
