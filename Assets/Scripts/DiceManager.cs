@@ -275,7 +275,7 @@ public class DiceManager : MonoBehaviour
         {
             Debug.Log($"Dice result Red:{red} | Yellow:{yellow} | Blue:{blue}");
 
-            EventManager.TriggerEvent(EventNames.ResourceUIUpdate, new Event_ResourceUpdate
+            EventManager.TriggerEvent(EventNames.RequestResourceUpdate, new Event_ResourceUpdate
             {
                 red = red,
                 blue = blue,
@@ -298,13 +298,13 @@ public class DiceManager : MonoBehaviour
                 case BurnDamage.Flame:
                     if (StatusManager.Instance != null)
                     {
-                        StatusManager.Instance.ApplyBurnDamage(burnResult.owner.gameObject, burnResult.face.amount);
+                        StatusManager.Instance.ApplyBurnDamage(burnResult.owner, burnResult.face.amount);
                     }
                     break;
                 case BurnDamage.Extinguish:
                     if (StatusManager.Instance != null)
                     {
-                        StatusManager.Instance.RemoveStack(StatusTypes.Burn, burnResult.owner.gameObject);
+                        StatusManager.Instance.RemoveStack(StatusTypes.Burn, burnResult.owner);
                     }
                     break;
                 case BurnDamage.Nothing:

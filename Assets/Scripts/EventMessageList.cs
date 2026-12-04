@@ -21,15 +21,15 @@ namespace GameUtility
         const string m_damageTargetTypeKey = "damageTargetType";
         const string m_damageTargetIdKey = "damageTargetId";
 
-        public GameObject Target { get; private set; }
-        public GameObject Owner { get; private set; }
+        public UnitController Target { get; private set; }
+        public UnitController Owner { get; private set; }
         public DamageType Type { get; set; }
 
         public DamageEventMessage()
         {
         }
 
-        public DamageEventMessage(GameObject target, GameObject owner, int damage, DamageType damageType)
+        public DamageEventMessage(UnitController target, UnitController owner, int damage, DamageType damageType)
         {
             Target = target;
             Owner = owner;
@@ -47,7 +47,7 @@ namespace GameUtility
             m_parameters[m_damageKey] = Mathf.Max(0, damage);
         }
 
-        public GameObject GetDamageOwner()
+        public UnitController GetDamageOwner()
         {
             if (Owner != null)
             {
@@ -64,11 +64,11 @@ namespace GameUtility
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_damageOwnerTypeKey],
                 m_parameters[m_damageOwnerIdKey],
-                out GameObject damageOwner);
+                out UnitController damageOwner);
             return damageOwner;
         }
 
-        public GameObject GetDamageTarget()
+        public UnitController GetDamageTarget()
         {
             if (Target != null)
             {
@@ -85,7 +85,7 @@ namespace GameUtility
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_damageTargetTypeKey],
                 m_parameters[m_damageTargetIdKey],
-                out GameObject damageTarget);
+                out UnitController damageTarget);
             return damageTarget;
         }
 
@@ -102,22 +102,22 @@ namespace GameUtility
         {
             return m_parameters[m_healingKey];
         }
-        public GameObject GetHealingOwner()
+        public UnitController GetHealingOwner()
         {
             GameManager gameManager = GameManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_healingOwnerTypeKey],
                 m_parameters[m_healingOwnerIdKey],
-                out GameObject healingOwner);
+                out UnitController healingOwner);
             return healingOwner;
         }
-        public GameObject GetHealingTarget()
+        public UnitController GetHealingTarget()
         {
             GameManager gameManager = GameManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_healingTargetTypeKey],
                 m_parameters[m_healingTargetIdKey],
-                out GameObject healingTarget);
+                out UnitController healingTarget);
             return healingTarget;
         }
     }
@@ -133,22 +133,22 @@ namespace GameUtility
         {
             return m_parameters[m_statusKey];
         }
-        public GameObject GetStatusOwner()
+        public UnitController GetStatusOwner()
         {
             GameManager gameManager = GameManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_statusOwnerTypeKey],
                 m_parameters[m_statusOwnerIdKey],
-                out GameObject statusOwner);
+                out UnitController statusOwner);
             return statusOwner;
         }
-        public GameObject GetStatusTarget()
+        public UnitController GetStatusTarget()
         {
             GameManager gameManager = GameManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_statusTargetTypeKey],
                 m_parameters[m_statusTargetIdKey],
-                out GameObject statusTarget);
+                out UnitController statusTarget);
             return statusTarget;
         }
     }
@@ -163,13 +163,13 @@ namespace GameUtility
         {
             return (ResourceDiceFaceValue)m_parameters[m_diceFaceValueKey];
         }
-        public GameObject GetDiceOwner()
+        public UnitController GetDiceOwner()
         {
             GameManager gameManager = GameManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_diceOwnerTypeKey],
                 m_parameters[m_diceOwnerIdKey],
-                out GameObject diceOwner);
+                out UnitController diceOwner);
             return diceOwner;
         }
         public DiceType GetDiceType()

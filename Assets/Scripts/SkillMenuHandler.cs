@@ -3,56 +3,33 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+[RequireComponent(typeof(Canvas))]
 public class SkillMenuHandler : MonoBehaviour
 {
     public Button[] m_SkillButton = new Button[4];
+    static SkillMenuHandler m_Instance;
     Canvas m_Canvas;
-    public void Start()
+    public void Awake()
     {
+        if (m_Instance != null && m_Instance != this)
+        {
+            Debug.LogWarning("Multiple instances of SkillMenuHandler detected. Destroying the new instance.");
+            Destroy(gameObject);
+            return;
+        }
+
+        m_Instance = this;
+
         m_Canvas = GetComponent<Canvas>();
         if (m_Canvas == null)
         {
             Debug.LogError("SkillMenuHandler: Canvas component is missing.");
             gameObject.SetActive(false);
         }
-        EventManager.Register(EventNames.CancelClicked,
-            new EventHandler(OnCancelClicked));
     }
-    public void OnDestroy()
+    public static SkillMenuHandler GetInstance()
     {
-        EventManager.Unregister<UnitClickedEventData>(
-            EventNames.UnitClicked,
-            OnUnitClicked);
-        EventManager.Unregister(
-            EventNames.CancelClicked,
-            OnCancelClicked);
-    }
-    private void OnUnitClicked(UnitClickedEventData eventData)
-    {
-        if (!GameManager.Instance.TryGetUnit(
-            eventData.unitType,
-            eventData.unitId,
-            out GameObject unit))
-        {
-            Debug.LogError("Failed to get unit.");
-            return;
-        }
-
-        if (unit.TryGetComponent(out UnitController playerUnitController))
-        {
-            MoveToUnit(playerUnitController);
-        }
-        else
-        {
-            Debug.LogError("The clicked unit is not a player unit.");
-        }
-    }
-    private void OnCancelClicked()
-    {
-        // TODO:Handle the cancel click event here, e.g., hide the skill menu.
-        EventManager.Unregister<UnitClickedEventData>(
-            EventNames.UnitClicked,
-            OnUnitClicked);
+        return m_Instance;
     }
     public void SetPosition(Vector3 position)
     {
@@ -74,7 +51,7 @@ public class SkillMenuHandler : MonoBehaviour
             }
 
             string buttonText = button.GetComponentInChildren<TextMeshProUGUI>().text;
-            string skillName = unitController.LstSkills[System.Array.IndexOf(m_SkillButton, button)]?.name;
+            string skillName = unitController.LstSkills[System.Array.IndexOf(m_SkillButton, button)].name;
             if (string.IsNullOrEmpty(skillName))
             {
                 Debug.LogWarning($"Skill at index {System.Array.IndexOf(m_SkillButton, button)} is null or has no name.");

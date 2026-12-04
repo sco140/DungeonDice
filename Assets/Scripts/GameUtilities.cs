@@ -123,7 +123,7 @@ namespace GameUtility
     [Serializable]
     public struct StatusPackage
     {
-        public GameObject target;
+        public UnitController target;
         public StatusTypes statusEffect;
         public Dictionary<string, int> statusParams;
     }

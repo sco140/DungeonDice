@@ -37,7 +37,7 @@ public class GameManager : MonoBehaviour
     public void StartTurn()
     {
         var diceEntries = new List<DiceRollEntry>();
-        foreach (var unit in PlayerTeamManager.GetTeam())
+        foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {
             if (unit == null)
             {
@@ -68,7 +68,7 @@ public class GameManager : MonoBehaviour
 
             if (StatusManager.Instance != null)
             {
-                int burnStacks = StatusManager.Instance.GetStackCount(StatusTypes.Burn, unit.gameObject);
+                int burnStacks = StatusManager.Instance.GetStackCount(StatusTypes.Burn, unit);
                 for (int i = 0; i < burnStacks; i++)
                 {
                     diceEntries.Add(new DiceRollEntry(ScriptableObject.CreateInstance<BurnDice>(), unit));
@@ -86,18 +86,17 @@ public class GameManager : MonoBehaviour
         EventManager.TriggerEvent(EventNames.EnableDiceLaunch, rollRequest);
     }
 
-    public bool TryGetUnit(UnitType unitType, int unitId, out GameObject unit)
+    public bool TryGetUnit(UnitType unitType, int unitId, out UnitController unit)
     {
         unit = null;
         switch (unitType)
         {
             case UnitType.PLAYER:
+                Debug.Log("Trying to get player unit with ID: " + unitId);
                 return PlayerTeamManager.Instance.TryGetUnit(unitId, out unit);
             case UnitType.ENEMY:
                 Debug.Log("Trying to get enemy unit with ID: " + unitId);
-                Debug.Log("Not Implemented");
-                //return EnemyTeamManager.Instance.TryGetUnit(unitId, out unit);
-                break;
+                return EnemyTeamManager.Instance.TryGetUnit(unitId, out unit);
             default:
                 Debug.LogError($"TryGetUnit: Unrecognized unit type {unitType}");
                 break;

@@ -17,7 +17,7 @@ public enum ComparisonType
     LessThanOrEqual,
     MAX
 }
-public enum TargetType
+public enum CondiitionalTargetType
 {
     Caster,
     Target,
@@ -30,7 +30,7 @@ public class ConditionData
 {
     public string eventName;
 
-    public TargetType target;
+    public CondiitionalTargetType target;
 
     public ComparisonType comparison;
     public string parameterName;

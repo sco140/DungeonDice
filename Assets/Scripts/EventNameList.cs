@@ -7,6 +7,7 @@ namespace GameUtility
         public const string ResourceUIUpdate = "ResourceUIUpdate";
         public const string UnitClicked = "UnitClicked";
         public const string CancelClicked = "CancelClicked";
+        public const string RequestResourceUpdate = "RequestResourceUpdate";
         // Gameplay Events
         public const string BeforeDamageApplied = "BeforeDamageApplied";
         public const string AfterDamageApplied = "AfterDamageApplied";
