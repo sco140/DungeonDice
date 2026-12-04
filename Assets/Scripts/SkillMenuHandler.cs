@@ -37,6 +37,12 @@ public class SkillMenuHandler : MonoBehaviour
     }
     public void DisplaySkillMenu(UnitController unitController)
     {
+        if (unitController.LstSkills == null)
+        {
+            HideSkillMenu();
+            return;
+        }
+
         foreach (var button in m_SkillButton)
         {
             if (button == null)
@@ -44,25 +50,20 @@ public class SkillMenuHandler : MonoBehaviour
                 continue;
             }
 
-            if (unitController.LstSkills == null)
+            var unitSkill = unitController.LstSkills[System.Array.IndexOf(m_SkillButton, button)];
+            if (unitSkill == null)
             {
-                HideSkillMenu();
-                return;
+                Debug.LogWarning($"No skill assigned to button at index {System.Array.IndexOf(m_SkillButton, button)}.");
+                button.gameObject.SetActive(false);
+                continue;
             }
-
+            
+            string skillName = unitSkill.name;
             string buttonText = button.GetComponentInChildren<TextMeshProUGUI>().text;
-            string skillName = unitController.LstSkills[System.Array.IndexOf(m_SkillButton, button)].name;
-            if (string.IsNullOrEmpty(skillName))
-            {
-                Debug.LogWarning($"Skill at index {System.Array.IndexOf(m_SkillButton, button)} is null or has no name.");
-                button.enabled = false;
-            }
-            else
-            {
-                Debug.Log($"Setting button text to skill name: {skillName}");
-                button.GetComponentInChildren<TextMeshProUGUI>().text = skillName ?? buttonText;
-                button.enabled = true;
-            }
+            
+            Debug.Log($"Setting button text to skill name: {skillName}");
+            button.GetComponentInChildren<TextMeshProUGUI>().text = skillName ?? buttonText;
+            button.gameObject.SetActive(true);
         }
 
         m_Canvas.enabled = true;
