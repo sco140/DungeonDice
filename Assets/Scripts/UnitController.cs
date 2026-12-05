@@ -19,21 +19,27 @@ public interface IHighlightObject
 public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObject
 {
     [SerializeField]
-    private BaseCharacters m_baseCharacter;
+    protected BaseCharacters m_baseCharacter;
     public GameObject m_objSkillMenuPosition;
-
-    private BaseSkill[] m_lstSkills;
-    private int m_health;
+    [SerializeField]
+    protected Outline m_outline;
+    protected BaseSkill[] m_lstSkills;
+    protected int m_health;
 
     // Getters
     public BaseCharacters Character => m_baseCharacter;
     public int Health => m_health;
-    public bool IsHighlighted { get; private set; }
+    public bool IsHighlighted { get => m_outline != null && m_outline.enabled; }
 
     public BaseSkill[] LstSkills { get => m_lstSkills; private set => m_lstSkills = value; }
 
     private void Awake()
     {
+        if (m_outline == null)
+        {
+            Debug.LogError($"Unit {name} has no Outline component assigned.");
+        }
+
         if (m_baseCharacter == null)
         {
             Debug.LogError($"Unit {name} has no BaseCharacters asset assigned.");
@@ -44,7 +50,10 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         m_health = (int)m_baseCharacter.m_nHealth;
         m_lstSkills = m_baseCharacter.m_lstSkills;
     }
-
+    void Start()
+    {
+        Unhighlight();
+    }
     public void TakeDamage(int damage)
     {
         TakeDamage(damage, DamageType.Normal, null);
@@ -74,14 +83,20 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         throw new System.NotImplementedException();
     }
 
-    public void Highlight()
+    public virtual void Highlight()
     {
-        IsHighlighted = true;
+        if (m_outline != null)
+        {
+            m_outline.enabled = true;
+        }
     }
 
-    public void Unhighlight()
+    public virtual void Unhighlight()
     {
-        IsHighlighted = false;
+        if (m_outline != null)
+        {
+            m_outline.enabled = false;
+        }
     }
 }
 

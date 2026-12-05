@@ -13,4 +13,11 @@ public class EnemyUnitController : UnitController
             EventNames.UnitClicked,
             new UnitClickedEventData { unitType = UnitType.ENEMY, unitId = unitId });
     }
+
+    override public void Highlight()
+    {
+        base.Highlight();
+        // Set the outline color to red for enemy units.
+        m_outline.OutlineColor = Color.red;
+    }
 }

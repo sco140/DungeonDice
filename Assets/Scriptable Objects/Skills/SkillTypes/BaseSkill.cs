@@ -11,6 +11,13 @@ public abstract class BaseSkill : ScriptableObject
 {
     public string m_name;
     public string m_description;
+    // @region Targeting parameters
+    public int m_maxTargetNumber;
+    public bool m_isMaxRequired;
+    public TargetScope m_targetScope;
+    public TargetType m_targetType;
+    // @endregion
+
     /// <summary>
     /// TKey - Skill data name.
     /// TValue - Value of the data associated with the key.

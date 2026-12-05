@@ -1,4 +1,5 @@
 using GameUtility;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,11 +16,13 @@ public enum TargetType
     AOE = 2,
     MAX
 }
+[Flags]
 public enum TargetScope
 {
-    ALLY = 0 << 1,
-    ENEMY = 1 << 1,
-    MAX
+    NONE = 0,
+    SELF = 1 << 0,
+    ALLY = 1 << 1,
+    ENEMY = 1 << 2
 }
 public class TargetRequestEventData
 {
@@ -33,7 +36,7 @@ public class TargetRequestEventData
     /// <summary>
     /// Function that will be called when target requirement is met.
     /// </summary>
-    public EventHandler<List<UnitController>> m_processTargetFunction;
+    public Action<List<UnitController>> m_callback;
 
     /// <summary>
     /// Set the target request parameters.
@@ -43,18 +46,18 @@ public class TargetRequestEventData
     /// If maxTargetNumber is 1, this will be automatically set to true.</param>
     /// <param name="targetScope"></param>
     /// <param name="targetType"></param>
-    TargetRequestEventData(
-        int maxTargetNumber, 
-        bool isMaxRequired, 
-        TargetScope targetScope, 
-        TargetType targetType, 
-        EventHandler<List<UnitController>> callback)
+    public TargetRequestEventData(
+        int maxTargetNumber,
+        bool isMaxRequired,
+        TargetScope targetScope,
+        TargetType targetType,
+        Action<List<UnitController>> callback)
     {
         m_maxTargetNumber = maxTargetNumber;
         m_isMaxRequired = m_maxTargetNumber == 1 || isMaxRequired;
         m_targetScope = targetScope;
         m_targetType = targetType;
-        m_processTargetFunction = callback;
+        m_callback = callback;
     }
 
 }
@@ -68,14 +71,22 @@ public class UnitInteractionHandler : MonoBehaviour
     {
         EventManager.Register(
             EventNames.UnitClicked,
-            new EventHandler<UnitClickedEventData>(OnUnitClicked));
+            new GameUtility.EventHandler<UnitClickedEventData>(OnUnitClicked));
+
+        EventManager.Register(
+            EventNames.RequestTarget,
+            new GameUtility.EventHandler<TargetRequestEventData>(RequestTarget));
     }
-    
+
     public void OnDestroy()
     {
         EventManager.Unregister<UnitClickedEventData>(
             EventNames.UnitClicked,
             OnUnitClicked);
+
+        EventManager.Unregister<TargetRequestEventData>(
+            EventNames.RequestTarget,
+            RequestTarget);
     }
 
     public InteractionMode InteractionMode { get; private set; } = InteractionMode.DEFAULT;
@@ -118,22 +129,24 @@ public class UnitInteractionHandler : MonoBehaviour
         }
     }
 
-    public bool RequestTarget(TargetRequestEventData eventData)
+    public void RequestTarget(TargetRequestEventData eventData)
     {
         if (InteractionMode == InteractionMode.SELECT_TARGET)
         {
             ClearTargetRequest();
         }
 
+        InteractionMode = InteractionMode.SELECT_TARGET;
+
         var targets = FindRequestedTargets(eventData);
-        
+
         if (targets.Count == 0)
         {
+            InteractionMode = InteractionMode.DEFAULT;
             Debug.Log("No targets were found.");
-            return false;
+            return;
         }
 
-        InteractionMode = InteractionMode.SELECT_TARGET;
         m_currentTargetRequest = eventData;
         m_lstHighlightedTargets = targets;
 
@@ -146,8 +159,7 @@ public class UnitInteractionHandler : MonoBehaviour
 
         EventManager.Register(
             EventNames.CancelClicked,
-            new EventHandler(ClearTargetRequest));
-        return true;
+            new GameUtility.EventHandler(ClearTargetRequest));
     }
 
     public void ClearTargetRequest()
@@ -174,7 +186,7 @@ public class UnitInteractionHandler : MonoBehaviour
     {
         EventManager.Register(
             EventNames.CancelClicked,
-            new EventHandler(ClearTargetRequest));
+            new GameUtility.EventHandler(ClearTargetRequest));
 
         SkillMenuHandler.GetInstance().MoveToUnit(unit);
     }
@@ -183,24 +195,19 @@ public class UnitInteractionHandler : MonoBehaviour
     {
         if (m_lstSelectedTargets.Contains(unit))
         {
-            // highlight the unit and remove it from the selected targets list.
             unit.Highlight();
             m_lstSelectedTargets.Remove(unit);
             return;
         }
 
-        if (m_lstSelectedTargets.Count == m_currentTargetRequest.m_maxTargetNumber)
-        {
-            EventManager.Unregister(
-                EventNames.CancelClicked,
-                ClearTargetRequest);
-
-            RequestComplete();
-            return;
-        }
-
         m_lstSelectedTargets.Add(unit);
         unit.Unhighlight();
+
+        if (m_currentTargetRequest.m_isMaxRequired &&
+            m_lstSelectedTargets.Count >= m_currentTargetRequest.m_maxTargetNumber)
+        {
+            RequestComplete();
+        }
     }
 
     public void RequestComplete()
@@ -210,9 +217,12 @@ public class UnitInteractionHandler : MonoBehaviour
             return;
         }
 
-        m_currentTargetRequest.m_processTargetFunction.Invoke(m_lstSelectedTargets);
-        
+        var callback = m_currentTargetRequest.m_callback;
+        var selectedTargets = new List<UnitController>(m_lstSelectedTargets);
+
         ClearTargetRequest();
+
+        callback?.Invoke(selectedTargets);
     }
 
     private List<IHighlightObject> FindRequestedTargets(TargetRequestEventData eventData)

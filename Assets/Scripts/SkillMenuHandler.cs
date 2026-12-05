@@ -1,4 +1,6 @@
 using GameUtility;
+using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,24 +52,53 @@ public class SkillMenuHandler : MonoBehaviour
                 continue;
             }
 
-            var unitSkill = unitController.LstSkills[System.Array.IndexOf(m_SkillButton, button)];
+            var skills = unitController.LstSkills;
+            var unitSkill = skills[Array.IndexOf(m_SkillButton, button)];
             if (unitSkill == null)
             {
-                Debug.LogWarning($"No skill assigned to button at index {System.Array.IndexOf(m_SkillButton, button)}.");
+                Debug.LogWarning($"No skill assigned to button at index {Array.IndexOf(m_SkillButton, button)}.");
                 button.gameObject.SetActive(false);
                 continue;
             }
-            
+
             string skillName = unitSkill.name;
             string buttonText = button.GetComponentInChildren<TextMeshProUGUI>().text;
-            
+
             Debug.Log($"Setting button text to skill name: {skillName}");
             button.GetComponentInChildren<TextMeshProUGUI>().text = skillName ?? buttonText;
             button.gameObject.SetActive(true);
+
+            var targetRequestData = new TargetRequestEventData(
+                maxTargetNumber: unitSkill.m_maxTargetNumber,
+                isMaxRequired: unitSkill.m_isMaxRequired,
+                targetScope: unitSkill.m_targetScope,
+                targetType: unitSkill.m_targetType,
+                callback: targets => ExecuteSkill(
+                    unitSkill,
+                    unitController,
+                    targets));
+
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() =>
+                EventManager.TriggerEvent(
+                    EventNames.RequestTarget,
+                    targetRequestData));
         }
 
         m_Canvas.enabled = true;
     }
+
+    private void ExecuteSkill(
+        BaseSkill skill,
+        UnitController caster,
+        List<UnitController> targets)
+    {
+        foreach (var target in targets)
+        {
+            skill.Execute(caster, target);
+        }
+    }
+
     public void HideSkillMenu()
     {
         m_Canvas.enabled = false;

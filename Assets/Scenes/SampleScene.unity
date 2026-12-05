@@ -704,6 +704,7 @@ GameObject:
   - component: {fileID: 181031641}
   - component: {fileID: 181031644}
   - component: {fileID: 181031643}
+  - component: {fileID: 181031645}
   m_Layer: 0
   m_Name: Character
   m_TagString: Untagged
@@ -751,7 +752,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 84b4874c3f1099241911c0c26693e472, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -783,6 +784,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 181031640}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &181031645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 181031640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &203133574
 GameObject:
   m_ObjectHideFlags: 0
@@ -1263,6 +1282,7 @@ GameObject:
   - component: {fileID: 355206505}
   - component: {fileID: 355206508}
   - component: {fileID: 355206507}
+  - component: {fileID: 355206509}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -1342,6 +1362,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 355206504}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &355206509
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 355206504}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1480,6 +1518,7 @@ GameObject:
   - component: {fileID: 420917192}
   - component: {fileID: 420917195}
   - component: {fileID: 420917194}
+  - component: {fileID: 420917196}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -1559,6 +1598,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 420917191}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &420917196
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 420917191}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &503967660
 GameObject:
   m_ObjectHideFlags: 0
@@ -1721,6 +1778,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUnitController
   m_baseCharacter: {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
   m_objSkillMenuPosition: {fileID: 1522124454}
+  m_outline: {fileID: 181031645}
 --- !u!65 &533374766
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1752,6 +1810,7 @@ GameObject:
   m_Component:
   - component: {fileID: 562541048}
   - component: {fileID: 562541049}
+  - component: {fileID: 562541050}
   m_Layer: 0
   m_Name: Center
   m_TagString: Untagged
@@ -1797,6 +1856,21 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 2, z: 1}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &562541050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 562541047}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d54700d270f88b741ae06bb5da05c8f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_baseCharacter: {fileID: 0}
+  m_objSkillMenuPosition: {fileID: 1879768264}
+  m_outline: {fileID: 1096310187}
 --- !u!1 &591223377
 GameObject:
   m_ObjectHideFlags: 0
@@ -1846,6 +1920,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUnitController
   m_baseCharacter: {fileID: 0}
   m_objSkillMenuPosition: {fileID: 39624271}
+  m_outline: {fileID: 773779686}
 --- !u!65 &591223380
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1993,9 +2068,9 @@ MonoBehaviour:
   m_blue: 0
   m_yellow: 0
   m_Units:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 672749513}
+  - {fileID: 562541050}
+  - {fileID: 945400021}
 --- !u!1 &649627716
 GameObject:
   m_ObjectHideFlags: 0
@@ -2244,7 +2319,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   m_baseCharacter: {fileID: 0}
-  m_objSkillMenuPosition: {fileID: 0}
+  m_objSkillMenuPosition: {fileID: 1573831972}
+  m_outline: {fileID: 420917196}
 --- !u!1 &704061686 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8964032189343602776, guid: 90cc62a4249521d4d977bc7de8648ba5, type: 3}
@@ -2325,6 +2401,7 @@ GameObject:
   - component: {fileID: 773779682}
   - component: {fileID: 773779685}
   - component: {fileID: 773779684}
+  - component: {fileID: 773779686}
   m_Layer: 0
   m_Name: Character
   m_TagString: Untagged
@@ -2404,6 +2481,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 773779681}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &773779686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 773779681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &945400018
 GameObject:
   m_ObjectHideFlags: 0
@@ -2414,6 +2509,7 @@ GameObject:
   m_Component:
   - component: {fileID: 945400019}
   - component: {fileID: 945400020}
+  - component: {fileID: 945400021}
   m_Layer: 0
   m_Name: Back
   m_TagString: Untagged
@@ -2459,6 +2555,21 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 2, z: 1}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &945400021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945400018}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d54700d270f88b741ae06bb5da05c8f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_baseCharacter: {fileID: 0}
+  m_objSkillMenuPosition: {fileID: 1863757274}
+  m_outline: {fileID: 355206509}
 --- !u!1 &1041982795
 GameObject:
   m_ObjectHideFlags: 0
@@ -2607,6 +2718,7 @@ GameObject:
   - component: {fileID: 1096310183}
   - component: {fileID: 1096310186}
   - component: {fileID: 1096310185}
+  - component: {fileID: 1096310187}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -2686,6 +2798,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1096310182}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1096310187
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1096310182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &1131187295
 GameObject:
   m_ObjectHideFlags: 0
@@ -3261,6 +3391,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUnitController
   m_baseCharacter: {fileID: 0}
   m_objSkillMenuPosition: {fileID: 203133574}
+  m_outline: {fileID: 1347367489}
 --- !u!65 &1281046990
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3397,6 +3528,7 @@ GameObject:
   - component: {fileID: 1347367485}
   - component: {fileID: 1347367488}
   - component: {fileID: 1347367487}
+  - component: {fileID: 1347367489}
   m_Layer: 0
   m_Name: Character
   m_TagString: Untagged
@@ -3476,6 +3608,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1347367484}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1347367489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1347367484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fea29bb7c508c244a1f805a5fd3fc4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Outline
+  outlineMode: 1
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 5
+  precomputeOutline: 0
+  bakeKeys: []
+  bakeValues: []
 --- !u!1 &1373148543
 GameObject:
   m_ObjectHideFlags: 0

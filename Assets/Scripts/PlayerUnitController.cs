@@ -13,4 +13,11 @@ public class PlayerUnitController : UnitController
             EventNames.UnitClicked, 
             new UnitClickedEventData { unitType = UnitType.PLAYER, unitId = unitId });
     }
+
+    override public void Highlight()
+    {
+        base.Highlight();
+        // Set the outline color to yellow for player units.
+        m_outline.OutlineColor = Color.yellow; 
+    }
 }

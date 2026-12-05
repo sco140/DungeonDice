@@ -14,6 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Activate
   m_name: FireBall
   m_description: 
+  m_maxTargetNumber: 1
+  m_isMaxRequired: 1
+  m_targetScope: 6
+  m_targetType: 0
   m_skillData:
     keys:
     - damage
