@@ -68,7 +68,7 @@ public class GameManager : MonoBehaviour
 
             if (StatusManager.Instance != null)
             {
-                int burnStacks = StatusManager.Instance.GetStackCount(StatusTypes.Burn, unit);
+                int burnStacks = StatusManager.Instance.GetStackCount(unit, StatusTypes.Burn);
                 for (int i = 0; i < burnStacks; i++)
                 {
                     diceEntries.Add(new DiceRollEntry(ScriptableObject.CreateInstance<BurnDice>(), unit));

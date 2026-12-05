@@ -22,6 +22,8 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     protected BaseCharacters m_baseCharacter;
     public GameObject m_objSkillMenuPosition;
     [SerializeField]
+    private GameObject m_visualRoot;
+    [SerializeField]
     protected Outline m_outline;
     protected BaseSkill[] m_lstSkills;
     protected int m_health;
@@ -30,6 +32,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     public BaseCharacters Character => m_baseCharacter;
     public int Health => m_health;
     public bool IsHighlighted { get => m_outline != null && m_outline.enabled; }
+    public bool IsDefeated => m_health <= 0;
 
     public BaseSkill[] LstSkills { get => m_lstSkills; private set => m_lstSkills = value; }
 
@@ -43,7 +46,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         if (m_baseCharacter == null)
         {
             Debug.LogError($"Unit {name} has no BaseCharacters asset assigned.");
-            m_health = 0;
+            m_health = 1;
             return;
         }
 
@@ -61,7 +64,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
 
     public void TakeDamage(int damage, DamageType damageType, UnitController owner)
     {
-        if (damage <= 0)
+        if (damage <= 0 || IsDefeated)
         {
             return;
         }
@@ -70,12 +73,26 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         EventManager.TriggerEvent(EventNames.BeforeDamageApplied, damageEvent);
 
         damage = Mathf.Max(0, damageEvent.GetDamageValue());
-        if (damage > 0)
-        {
-            m_health = Mathf.Max(0, m_health - damage);
-        }
+        m_health = Mathf.Max(0, m_health - damage);
+
+        Debug.Log(
+            $"<color=purple>Unit {name} took {damage} damage.</color>");
+
 
         EventManager.TriggerEvent(EventNames.AfterDamageApplied, damageEvent);
+
+        if (IsDefeated)
+        {
+            HandleDefeated();
+        }
+    }
+
+    protected virtual void HandleDefeated()
+    {
+        if (m_visualRoot != null)
+        {
+            m_visualRoot.SetActive(false);
+        }
     }
 
     virtual public void OnPointerClick(PointerEventData eventData)

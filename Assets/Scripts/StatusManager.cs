@@ -155,7 +155,7 @@ public class StatusManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    public int GetStackCount(StatusTypes effect, UnitController target)
+    public int GetStackCount(UnitController target, StatusTypes effect)
     {
         if (target == null || !m_statusEffects.TryGetValue(effect, out var effects))
         {
@@ -205,7 +205,7 @@ public class StatusManager : MonoBehaviour
         }
     }
 
-    public bool RemoveStack(StatusTypes effect, UnitController target)
+    public bool RemoveStack(UnitController target, StatusTypes effect)
     {
         if (target == null || !m_statusEffects.TryGetValue(effect, out var effects))
         {
@@ -238,7 +238,7 @@ public class StatusManager : MonoBehaviour
         return false;
     }
 
-    public void ApplyStatusEffect(StatusTypes effect, UnitController target, int stackCount)
+    public void ApplyStatusEffect(UnitController target, StatusTypes effect, int stackCount)
     {
         BaseStatusEffect statusEffect = null;
         bool existingStatusEffect = false;
@@ -319,26 +319,29 @@ public class StatusManager : MonoBehaviour
                 return;
         }
 
-        if (statusEffect != null)
+        if (statusEffect == null)
         {
-            EventManager.TriggerEvent(
-                EventNames.BeforeStatusApplied,
-                statusEvent);
+            Debug.LogError($"Failed to create status effect for type: {effect}, target: {target.name}." +
+                $"\nImplementation maybe missing.");
+        }
 
-            if (!existingStatusEffect)
+        EventManager.TriggerEvent(
+            EventNames.BeforeStatusApplied,
+            statusEvent);
+
+        if (!existingStatusEffect)
+        {
+            if (!m_statusEffects.ContainsKey(effect))
             {
-                if (!m_statusEffects.ContainsKey(effect))
-                {
-                    m_statusEffects.Add(effect, new List<BaseStatusEffect>());
-                }
-
-                m_statusEffects[effect].Add(statusEffect);
+                m_statusEffects.Add(effect, new List<BaseStatusEffect>());
             }
 
-            EventManager.TriggerEvent(
-                EventNames.AfterStatusApplied,
-                statusEvent);
+            m_statusEffects[effect].Add(statusEffect);
         }
+
+        EventManager.TriggerEvent(
+            EventNames.AfterStatusApplied,
+            statusEvent);
 
     }
 }

@@ -237,12 +237,31 @@ public class UnitInteractionHandler : MonoBehaviour
 
         if (eventData.m_targetScope.HasFlag(TargetScope.ALLY))
         {
+            // Highlight the player team units
             PlayerTeamManager.Instance.Highlight();
+            // Add player units to the targets list
+            var playerTeam = PlayerTeamManager.Instance.GetTeam();
+            foreach (var unit in playerTeam)
+            {
+                if (unit != null)
+                {
+                    targets.Add(unit);
+                }
+            }
         }
         if (eventData.m_targetScope.HasFlag(TargetScope.ENEMY))
         {
-            // Assuming you have an EnemyTeamManager similar to PlayerTeamManager
+            // Highlight the enemy team units
             EnemyTeamManager.Instance.Highlight();
+            // Add enemy units to the targets list
+            var enemyTeam = EnemyTeamManager.Instance.GetTeam();
+            foreach (var unit in enemyTeam)
+            {
+                if (unit != null)
+                {
+                    targets.Add(unit);
+                }
+            }
         }
 
         return targets;

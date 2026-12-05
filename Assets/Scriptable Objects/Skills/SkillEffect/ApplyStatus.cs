@@ -128,8 +128,11 @@ public class ApplyStatus : BaseSkillEffect
         UnitController target,
         Dictionary<string, int> skillData)
     {
-        // var statusList = FindAllStatusEffects(skillData);
+        var statusList = FindAllStatusEffects(skillData);
         // for each var status in statusList
-        // target.ApplyStatus(status.type, status.value);
+        foreach (var status in statusList)
+        {
+            StatusManager.Instance.ApplyStatusEffect(target, status.type, status.value);
+        }
     }
 }

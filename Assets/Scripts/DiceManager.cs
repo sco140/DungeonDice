@@ -304,7 +304,7 @@ public class DiceManager : MonoBehaviour
                 case BurnDamage.Extinguish:
                     if (StatusManager.Instance != null)
                     {
-                        StatusManager.Instance.RemoveStack(StatusTypes.Burn, burnResult.owner);
+                        StatusManager.Instance.RemoveStack(burnResult.owner, StatusTypes.Burn);
                     }
                     break;
                 case BurnDamage.Nothing:

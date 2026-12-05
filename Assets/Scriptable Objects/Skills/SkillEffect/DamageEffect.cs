@@ -9,6 +9,6 @@ public class DamageEffect : BaseSkillEffect
         UnitController target, 
         Dictionary<string, int> skillData)
     {
-        //target.TakeDamage(skillData["Damage"]);
+        target.TakeDamage(skillData["damage"]);
     }
 }
