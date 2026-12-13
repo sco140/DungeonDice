@@ -166,3 +166,8 @@ x86/
 *.vsix
 Packages/packages-lock.json
 Packages/manifest.json
+TestResults.xml
+TestRun.log
+TestRun.snapshot.log
+TestRunEditor.log
+TestRunNoQuit.log
