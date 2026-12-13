@@ -1,7 +1,9 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using GameUtility;
+using System;
 
+[Flags]
 public enum StatusTypes
 {
     None = 0,
@@ -11,7 +13,7 @@ public enum StatusTypes
     CarrionArmor = 1 << 3,
     Cooldown = 1 << 4,
     Usage_Cooldown = 1 << 5,
-    Fear = 1 << 6,
+    Dodge = 1 << 6,
     Freeze = 1 << 7,
     Poison = 1 << 8,
     Stun = 1 << 9,
@@ -21,12 +23,25 @@ public abstract class BaseStatusEffect
 {
     protected UnitController m_target;
     protected int m_stackCount;
+    protected BaseSkill m_skill;
 
     public virtual void ApplyEffect(UnitController target, int stackCount)
     {
         m_target = target;
         m_stackCount += stackCount;
         RegisterEffect();
+    }
+
+    public virtual bool MatchesSkill(BaseSkill skill)
+    {
+        return m_skill == skill;
+    }
+
+    public BaseSkill Skill => m_skill;
+
+    public void RemoveAllStacks()
+    {
+        m_stackCount = 0;
     }
     public virtual void RemoveEffect()
     {
@@ -87,15 +102,15 @@ public class ArmorStatusEffect : BaseStatusEffect
     protected override void RegisterEffect()
     {
         // Implementation for registering armor effect
-        EventManager.Register(EventNames.BeforeDamageApplied,
-            new EventHandler<EventMessage>(TriggerEffect));
+        EventManager.Register(EventNames.BeforeDamageTaken,
+            new GameUtility.EventHandler<EventMessage>(TriggerEffect));
     }
 
     public override void RemoveEffect()
     {
         base.RemoveEffect();
         EventManager.Unregister<EventMessage>(
-            EventNames.BeforeDamageApplied,
+            EventNames.BeforeDamageTaken,
             TriggerEffect);
 
         if (StatusManager.Instance != null)
@@ -135,6 +150,7 @@ public class BurnStatusEffect : BaseStatusEffect
     public override void RemoveEffect()
     {
         base.RemoveEffect();
+        StatusManager.Instance?.RemoveStatusEffect(StatusTypes.Burn, this);
     }
 }
 public class StatusManager : MonoBehaviour
@@ -142,6 +158,7 @@ public class StatusManager : MonoBehaviour
     public static StatusManager Instance { get; private set; }
 
     Dictionary<StatusTypes, List<BaseStatusEffect>> m_statusEffects = new();
+    bool m_isResolvingCarrionArmor;
 
     private void Awake()
     {
@@ -154,7 +171,13 @@ public class StatusManager : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
     }
-
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
     public int GetStackCount(UnitController target, StatusTypes effect)
     {
         if (target == null || !m_statusEffects.TryGetValue(effect, out var effects))
@@ -172,6 +195,69 @@ public class StatusManager : MonoBehaviour
         }
 
         return count;
+    }
+
+    public bool AnyUnitHasStatus(StatusTypes effect)
+    {
+        if (!m_statusEffects.TryGetValue(effect, out var effects))
+        {
+            return false;
+        }
+
+        foreach (var statusEffect in effects)
+        {
+            if (statusEffect.StackCount > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool CanActivateSkill(UnitController caster, BaseSkill skill)
+    {
+        if (caster == null || skill == null)
+        {
+            return false;
+        }
+
+        if (GetSkillEffect(caster, StatusTypes.Cooldown, skill) != null)
+        {
+            return false;
+        }
+
+        return GetStackCount(caster, StatusTypes.Freeze) == 0 ||
+            skill.ManaCost.m_red + skill.ManaCost.m_blue + skill.ManaCost.m_yellow >=
+            GetStackCount(caster, StatusTypes.Freeze);
+    }
+
+    private BaseStatusEffect GetSkillEffect(
+        UnitController target,
+        StatusTypes effect,
+        BaseSkill skill)
+    {
+        if (!m_statusEffects.TryGetValue(effect, out var effects))
+        {
+            return null;
+        }
+
+        foreach (var statusEffect in effects)
+        {
+            if (!statusEffect.IsTarget(target))
+            {
+                continue;
+            }
+
+            bool isSkillStatus = effect == StatusTypes.Cooldown ||
+                effect == StatusTypes.Usage_Cooldown;
+            if (!isSkillStatus || statusEffect.MatchesSkill(skill))
+            {
+                return statusEffect;
+            }
+        }
+
+        return null;
     }
 
     public void ApplyBurnDamage(UnitController target, int damage)
@@ -224,12 +310,6 @@ public class StatusManager : MonoBehaviour
             if (statusEffect.StackCount == 0)
             {
                 statusEffect.RemoveEffect();
-                effects.RemoveAt(i);
-            }
-
-            if (effects.Count == 0)
-            {
-                m_statusEffects.Remove(effect);
             }
 
             return true;
@@ -240,108 +320,154 @@ public class StatusManager : MonoBehaviour
 
     public void ApplyStatusEffect(UnitController target, StatusTypes effect, int stackCount)
     {
-        BaseStatusEffect statusEffect = null;
-        bool existingStatusEffect = false;
+        ApplyStatusEffect(target, effect, stackCount, null, 0);
+    }
 
-        StatusPackage statusEvent = new()
+    public void ApplyStatusEffect(
+        UnitController target,
+        StatusTypes effect,
+        int stackCount,
+        BaseSkill skill,
+        int secondaryValue = 0)
+    {
+        if (target == null || stackCount <= 0)
         {
-            target = target,
-            statusEffect = effect,
-            statusParams = new Dictionary<string, int> { { "stackCount", stackCount } }
-        };
+            return;
+        }
 
-        switch (effect)
+        bool singleInstance = effect == StatusTypes.Dodge;
+        BaseStatusEffect statusEffect = GetSkillEffect(target, effect, skill);
+        bool existingStatusEffect = statusEffect != null;
+
+        if (singleInstance && existingStatusEffect)
         {
-            case StatusTypes.Armor:
-                {
-                    if (m_statusEffects.TryGetValue(effect, out var armorEffects))
-                    {
-                        foreach (var existingEffect in armorEffects)
-                        {
-                            if (existingEffect.IsTarget(target))
-                            {
-                                existingEffect.AddStacks(stackCount);
-                                statusEffect = existingEffect;
-                                existingStatusEffect = true;
-                                break;
-                            }
-                        }
-                    }
+            return;
+        }
 
-                    if (!existingStatusEffect)
-                    {
-                        statusEffect = new ArmorStatusEffect(target, stackCount);
-                    }
-                }
-                break;
-            case StatusTypes.Burn:
-                {
-                    if (m_statusEffects.TryGetValue(effect, out var burnEffects))
-                    {
-                        foreach (var existingEffect in burnEffects)
-                        {
-                            if (existingEffect.IsTarget(target))
-                            {
-                                existingEffect.AddStacks(stackCount);
-                                statusEffect = existingEffect;
-                                existingStatusEffect = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!existingStatusEffect)
-                    {
-                        statusEffect = new BurnStatusEffect(target, stackCount);
-                    }
-                }
-                break;
-            case StatusTypes.Bleeding:
-                break;
-            case StatusTypes.CarrionArmor:
-                break;
-            case StatusTypes.Cooldown:
-                break;
-            case StatusTypes.Usage_Cooldown:
-                break;
-            case StatusTypes.Fear:
-                break;
-            case StatusTypes.Freeze:
-                break;
-            case StatusTypes.Poison:
-                break;
-            case StatusTypes.Stun:
-                break;
-            case StatusTypes.None:
-            case StatusTypes.MAX:
-            default:
-                Debug.LogError($"Invalid status effect type: {effect}");
-                return;
+        if (existingStatusEffect)
+        {
+            statusEffect.AddStacks(singleInstance ? 0 : stackCount);
+        }
+        else
+        {
+            statusEffect = effect switch
+            {
+                StatusTypes.Armor => new ArmorStatusEffect(target, stackCount),
+                StatusTypes.Burn => new BurnStatusEffect(target, stackCount),
+                StatusTypes.Bleeding => new BleedingStatusEffect(target, stackCount),
+                StatusTypes.CarrionArmor => new CarrionArmorStatusEffect(target, stackCount),
+                StatusTypes.Cooldown => new CooldownStatusEffect(target, stackCount, skill),
+                StatusTypes.Usage_Cooldown => new UsageCooldownStatusEffect(
+                    target, stackCount, secondaryValue, skill),
+                StatusTypes.Dodge => new DodgeStatusEffect(target),
+                StatusTypes.Freeze => new FreezeStatusEffect(target, stackCount),
+                StatusTypes.Poison => new PoisonStatusEffect(target, stackCount),
+                StatusTypes.Stun => new StunStatusEffect(target, stackCount),
+                _ => null
+            };
         }
 
         if (statusEffect == null)
         {
-            Debug.LogError($"Failed to create status effect for type: {effect}, target: {target.name}." +
-                $"\nImplementation maybe missing.");
+            Debug.LogError($"Invalid status effect type: {effect}");
+            return;
         }
-
-        EventManager.TriggerEvent(
-            EventNames.BeforeStatusApplied,
-            statusEvent);
 
         if (!existingStatusEffect)
         {
-            if (!m_statusEffects.ContainsKey(effect))
+            if (!m_statusEffects.TryGetValue(effect, out var effects))
             {
-                m_statusEffects.Add(effect, new List<BaseStatusEffect>());
+                effects = new List<BaseStatusEffect>();
+                m_statusEffects.Add(effect, effects);
             }
 
-            m_statusEffects[effect].Add(statusEffect);
+            effects.Add(statusEffect);
         }
 
-        EventManager.TriggerEvent(
-            EventNames.AfterStatusApplied,
-            statusEvent);
+        var statusEvent = new StatusPackage
+        {
+            target = target,
+            statusEffect = effect,
+            skill = skill,
+            secondaryValue = secondaryValue,
+            statusParams = new Dictionary<string, int>
+            {
+                { "stackCount", stackCount },
+                { "secondaryValue", secondaryValue }
+            }
+        };
 
+        EventManager.TriggerEventImmediate(EventNames.BeforeStatusApplied, statusEvent);
+        EventManager.TriggerEventImmediate(EventNames.AfterStatusApplied, statusEvent);
+    }
+
+    internal void ResolveCarrionArmor(
+        CarrionArmorStatusEffect armor,
+        DamageEventMessage damageEvent)
+    {
+        if (m_isResolvingCarrionArmor)
+        {
+            return;
+        }
+
+        int reduction = Mathf.FloorToInt(armor.StackCount / 2f);
+        int globalBleedingStacks = GetHighestBleedingStackCount();
+        damageEvent.SetDamageValue(damageEvent.GetDamageValue() - reduction);
+        m_isResolvingCarrionArmor = true;
+        try
+        {
+            TriggerAllBleedingEffects();
+
+            if (damageEvent.GetDamageTarget() != null && globalBleedingStacks > 0)
+            {
+                damageEvent.GetDamageTarget().TakeDamage(
+                    globalBleedingStacks + armor.StackCount,
+                    DamageType.Bleeding,
+                    damageEvent.GetDamageTarget());
+            }
+        }
+        finally
+        {
+            m_isResolvingCarrionArmor = false;
+        }
+
+        if (!AnyUnitHasStatus(StatusTypes.Bleeding))
+        {
+            armor.RemoveAllStacks();
+            armor.RemoveEffect();
+        }
+    }
+
+    private int GetHighestBleedingStackCount()
+    {
+        if (!m_statusEffects.TryGetValue(StatusTypes.Bleeding, out var effects))
+        {
+            return 0;
+        }
+
+        int highest = 0;
+        foreach (var effect in effects)
+        {
+            highest = Mathf.Max(highest, effect.StackCount);
+        }
+
+        return highest;
+    }
+
+    private void TriggerAllBleedingEffects()
+    {
+        if (!m_statusEffects.TryGetValue(StatusTypes.Bleeding, out var effects))
+        {
+            return;
+        }
+
+        var snapshot = new List<BaseStatusEffect>(effects);
+        foreach (var effect in snapshot)
+        {
+            if (effect is BleedingStatusEffect bleeding)
+            {
+                bleeding.TriggerStacks();
+            }
+        }
     }
 }

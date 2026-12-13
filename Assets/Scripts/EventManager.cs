@@ -77,6 +77,13 @@ namespace GameUtility
     {
         private Dictionary<string, List<EventHandlerBase>> m_dEventDictionary = new();
         public static EventManager Instance { get; private set; }
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
         private void Awake()
         {
             if (Instance && Instance != this)
@@ -90,6 +97,11 @@ namespace GameUtility
         }
         public static int Register(string eventName, EventHandlerBase listener)
         {
+            if (!EnsureInstance())
+            {
+                return -1;
+            }
+
             if (!Instance.m_dEventDictionary.ContainsKey(eventName))
             {
                 Instance.m_dEventDictionary[eventName] = new List<EventHandlerBase>();
@@ -101,6 +113,11 @@ namespace GameUtility
         }
         public static int Register<I>(string eventName, EventHandler<I> listener)
         {
+            if (!EnsureInstance())
+            {
+                return -1;
+            }
+
             if (!Instance.m_dEventDictionary.ContainsKey(eventName))
             {
                 Instance.m_dEventDictionary[eventName] = new List<EventHandlerBase>();
@@ -112,6 +129,11 @@ namespace GameUtility
         }
         public static int Register<I, J>(string eventName, EventHandler<I, J> listener)
         {
+            if (!EnsureInstance())
+            {
+                return -1;
+            }
+
             if (!Instance.m_dEventDictionary.ContainsKey(eventName))
             {
                 Instance.m_dEventDictionary[eventName] = new List<EventHandlerBase>();
@@ -122,6 +144,11 @@ namespace GameUtility
         }
         public static int Register<I, J, K>(string eventName, EventHandler<I, J, K> listener)
         {
+            if (!EnsureInstance())
+            {
+                return -1;
+            }
+
             if (!Instance.m_dEventDictionary.ContainsKey(eventName))
             {
                 Instance.m_dEventDictionary[eventName] = new List<EventHandlerBase>();
@@ -130,9 +157,26 @@ namespace GameUtility
             // Index of the newly added listener for potential future reference or removal.
             return Instance.m_dEventDictionary[eventName].Count - 1;
         }
+
+        private static bool EnsureInstance()
+        {
+            if (Instance != null)
+            {
+                return true;
+            }
+
+            Instance = FindAnyObjectByType<EventManager>();
+            if (Instance == null)
+            {
+                var eventManagerObject = new GameObject("EventManager");
+                Instance = eventManagerObject.AddComponent<EventManager>();
+            }
+
+            return Instance != null;
+        }
         public static void Unregister(string eventName, Action function)
         {
-            if (function == null)
+            if (function == null || !EnsureInstance())
             {
                 return;
             }
@@ -158,7 +202,7 @@ namespace GameUtility
         }
         public static void Unregister<I>(string eventName, Action<I> function)
         {
-            if (function == null)
+            if (function == null || !EnsureInstance())
             {
                 return;
             }
@@ -183,7 +227,7 @@ namespace GameUtility
 
         public static void Unregister<I, J>(string eventName, Action<I, J> function)
         {
-            if (function == null)
+            if (function == null || !EnsureInstance())
             {
                 return;
             }
@@ -207,7 +251,7 @@ namespace GameUtility
 
         public static void Unregister<I, J, K>(string eventName, Action<I, J, K> function)
         {
-            if (function == null)
+            if (function == null || !EnsureInstance())
             {
                 return;
             }
@@ -244,6 +288,84 @@ namespace GameUtility
         public static void TriggerEvent<I, J, K>(string eventName, I paramI, J paramJ, K paramK)
         {
             Instance.StartCoroutine(Instance.HandleEvent(eventName, paramI, paramJ, paramK));
+        }
+
+        public static void TriggerEventImmediate(string eventName)
+        {
+            if (Instance == null)
+            {
+                return;
+            }
+
+            Instance.InvokeImmediate(eventName);
+        }
+
+        public static void TriggerEventImmediate<I>(string eventName, I paramI)
+        {
+            if (Instance == null)
+            {
+                return;
+            }
+
+            Instance.InvokeImmediate(eventName, paramI);
+        }
+
+        public static void TriggerEventImmediate<I, J>(string eventName, I paramI, J paramJ)
+        {
+            if (Instance == null)
+            {
+                return;
+            }
+
+            Instance.InvokeImmediate(eventName, paramI, paramJ);
+        }
+
+        private void InvokeImmediate(string eventName)
+        {
+            if (!m_dEventDictionary.TryGetValue(eventName, out var listeners))
+            {
+                return;
+            }
+
+            foreach (var listener in listeners.ToArray())
+            {
+                if (listener is EventHandler handler)
+                {
+                    handler.Invoke();
+                }
+            }
+        }
+
+        private void InvokeImmediate<I>(string eventName, I paramI)
+        {
+            if (!m_dEventDictionary.TryGetValue(eventName, out var listeners))
+            {
+                return;
+            }
+
+            foreach (var listener in listeners.ToArray())
+            {
+                if (listener is EventHandler<I> handler)
+                {
+                    handler.Invoke(paramI);
+                }
+            }
+        }
+
+        private void InvokeImmediate<I, J>(string eventName, I paramI, J paramJ)
+        {
+            if (!m_dEventDictionary.TryGetValue(eventName, out var listeners))
+            {
+                return;
+            }
+
+            foreach (var listener in listeners.ToArray())
+            {
+                if (listener is EventHandler<I, J> handler)
+                {
+                    handler.Invoke(paramI, paramJ);
+                }
+            }
         }
         private IEnumerator HandleEvent(string eventName)
         {

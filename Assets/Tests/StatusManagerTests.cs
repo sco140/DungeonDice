@@ -1,0 +1,230 @@
+using System.Collections.Generic;
+using System.Reflection;
+using GameUtility;
+using NUnit.Framework;
+using UnityEngine;
+
+public sealed class StatusManagerTests
+{
+    GameObject m_eventManagerObject;
+    GameObject m_statusManagerObject;
+    readonly List<GameObject> m_objects = new();
+    StatusManager m_statusManager;
+
+    [SetUp]
+    public void SetUp()
+    {
+        m_eventManagerObject = new GameObject("EventManager");
+        m_eventManagerObject.AddComponent<EventManager>();
+        m_statusManagerObject = new GameObject("StatusManager");
+        m_statusManager = m_statusManagerObject.AddComponent<StatusManager>();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (var obj in m_objects)
+        {
+            Object.DestroyImmediate(obj);
+        }
+
+        Object.DestroyImmediate(m_statusManagerObject);
+        Object.DestroyImmediate(m_eventManagerObject);
+    }
+
+    [Test]
+    public void AppliesAndStacksEveryRequestedStatus()
+    {
+        var unit = CreateUnit("Unit");
+        var skill = ScriptableObject.CreateInstance<Activate>();
+
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Armor, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Burn, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Bleeding, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.CarrionArmor, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Cooldown, 1, skill);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Usage_Cooldown, 2, skill, 3);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Dodge, 1, skill);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Dodge, 1, skill);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Freeze, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Poison, 1);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Stun, 1);
+
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Armor), Is.EqualTo(1));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Bleeding), Is.EqualTo(1));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Dodge), Is.EqualTo(1));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Usage_Cooldown), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void BleedingTriggersAtTurnStartAndRemovesStacks()
+    {
+        var unit = CreateUnit("BleedingUnit", 10);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Bleeding, 2);
+
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeTurnStart,
+            new TurnEventMessage(unit));
+
+        Assert.That(unit.Health, Is.EqualTo(8));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Bleeding), Is.Zero);
+    }
+
+    [Test]
+    public void CooldownOnlyBlocksItsAssociatedSkill()
+    {
+        var unit = CreateUnit("CooldownUnit");
+        var affectedSkill = ScriptableObject.CreateInstance<Activate>();
+        var otherSkill = ScriptableObject.CreateInstance<Activate>();
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Cooldown, 1, affectedSkill);
+
+        Assert.That(m_statusManager.CanActivateSkill(unit, affectedSkill), Is.False);
+        Assert.That(m_statusManager.CanActivateSkill(unit, otherSkill), Is.True);
+
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeTurnStart,
+            new TurnEventMessage(unit));
+        Assert.That(m_statusManager.CanActivateSkill(unit, affectedSkill), Is.True);
+    }
+
+    [Test]
+    public void UsageCooldownAppliesCooldownAfterRequiredSuccessfulActivations()
+    {
+        var unit = CreateUnit("UsageUnit");
+        var skill = ScriptableObject.CreateInstance<Activate>();
+        m_statusManager.ApplyStatusEffect(
+            unit, StatusTypes.Usage_Cooldown, 2, skill, 3);
+
+        var firstActivation = new SkillActivationEventMessage(
+            unit, skill, new List<UnitController> { unit });
+        EventManager.TriggerEventImmediate(
+            EventNames.AfterSkillActivate, firstActivation);
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Usage_Cooldown), Is.EqualTo(2));
+
+        var secondActivation = new SkillActivationEventMessage(
+            unit, skill, new List<UnitController> { unit });
+        EventManager.TriggerEventImmediate(
+            EventNames.AfterSkillActivate, secondActivation);
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Usage_Cooldown), Is.Zero);
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Cooldown), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void DodgeCancelsOnlyAbilitiesTargetingItsHolder()
+    {
+        var holder = CreateUnit("DodgeHolder");
+        var other = CreateUnit("Other");
+        var skill = ScriptableObject.CreateInstance<Activate>();
+        m_statusManager.ApplyStatusEffect(holder, StatusTypes.Dodge, 1);
+
+        var otherActivation = new SkillActivationEventMessage(
+            holder, skill, new List<UnitController> { other });
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeSkillActivate, otherActivation);
+        Assert.That(otherActivation.Cancelled, Is.False);
+        Assert.That(m_statusManager.GetStackCount(holder, StatusTypes.Dodge), Is.EqualTo(1));
+
+        var holderActivation = new SkillActivationEventMessage(
+            holder, skill, new List<UnitController> { holder });
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeSkillActivate, holderActivation);
+        Assert.That(holderActivation.Cancelled, Is.True);
+        Assert.That(m_statusManager.GetStackCount(holder, StatusTypes.Dodge), Is.Zero);
+    }
+
+    [Test]
+    public void CarrionArmorTriggersGlobalBleedingAndThenExpires()
+    {
+        var armorHolder = CreateUnit("ArmorHolder", 10);
+        var bleedingHolder = CreateUnit("BleedingHolder", 10);
+        m_statusManager.ApplyStatusEffect(bleedingHolder, StatusTypes.Bleeding, 2);
+        m_statusManager.ApplyStatusEffect(armorHolder, StatusTypes.CarrionArmor, 2);
+
+        armorHolder.TakeDamage(4);
+
+        Assert.That(armorHolder.Health, Is.EqualTo(3));
+        Assert.That(bleedingHolder.Health, Is.EqualTo(8));
+        Assert.That(m_statusManager.AnyUnitHasStatus(StatusTypes.Bleeding), Is.False);
+        Assert.That(m_statusManager.GetStackCount(armorHolder, StatusTypes.CarrionArmor), Is.Zero);
+    }
+
+    [Test]
+    public void FreezeUsesTotalSkillCostAndPoisonDecaysAtTurnEnd()
+    {
+        var unit = CreateUnit("FrozenPoisonedUnit", 10);
+        var skill = ScriptableObject.CreateInstance<Activate>();
+        skill.m_manaCost.m_red = 1;
+        skill.m_manaCost.m_blue = 1;
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Freeze, 3);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Poison, 4);
+
+        Assert.That(m_statusManager.CanActivateSkill(unit, skill), Is.False);
+        skill.m_manaCost.m_blue = 2;
+        Assert.That(m_statusManager.CanActivateSkill(unit, skill), Is.True);
+
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeTurnEnd,
+            new TurnEventMessage(unit));
+        Assert.That(unit.Health, Is.EqualTo(6));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Poison), Is.EqualTo(2));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Freeze), Is.Zero);
+    }
+
+    [Test]
+    public void StunCancelsResourceGainOnlyForItsHolder()
+    {
+        var stunned = CreateUnit("StunnedUnit");
+        var other = CreateUnit("OtherUnit");
+        m_statusManager.ApplyStatusEffect(stunned, StatusTypes.Stun, 1);
+
+        var stunnedGain = new Event_ResourceUpdate { source = stunned, red = 2 };
+        EventManager.TriggerEventImmediate(EventNames.BeforeResourceGain, stunnedGain);
+        Assert.That(stunnedGain.Cancelled, Is.True);
+        Assert.That(stunnedGain.red, Is.Zero);
+
+        var otherGain = new Event_ResourceUpdate { source = other, red = 2 };
+        EventManager.TriggerEventImmediate(EventNames.BeforeResourceGain, otherGain);
+        Assert.That(otherGain.Cancelled, Is.False);
+        Assert.That(otherGain.red, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void DefeatedUnitsDoNotReceivePeriodicBleedingDamage()
+    {
+        var unit = CreateUnit("DefeatedUnit", 0);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Bleeding, 2);
+
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeTurnStart,
+            new TurnEventMessage(unit));
+
+        Assert.That(unit.Health, Is.Zero);
+    }
+
+    [Test]
+    public void RemovedHandlersDoNotTriggerLater()
+    {
+        var unit = CreateUnit("RemovedStatusUnit", 10);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Poison, 2);
+        Assert.That(m_statusManager.RemoveStack(unit, StatusTypes.Poison), Is.True);
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Poison), Is.EqualTo(1));
+        Assert.That(m_statusManager.RemoveStack(unit, StatusTypes.Poison), Is.True);
+
+        EventManager.TriggerEventImmediate(
+            EventNames.BeforeTurnEnd,
+            new TurnEventMessage(unit));
+
+        Assert.That(unit.Health, Is.EqualTo(10));
+    }
+
+    UnitController CreateUnit(string name, int health = 1)
+    {
+        var obj = new GameObject(name);
+        m_objects.Add(obj);
+        var unit = obj.AddComponent<UnitController>();
+        var field = typeof(UnitController).GetField(
+            "m_health", BindingFlags.Instance | BindingFlags.NonPublic);
+        field.SetValue(unit, health);
+        return unit;
+    }
+}

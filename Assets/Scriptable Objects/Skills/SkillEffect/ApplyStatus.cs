@@ -18,6 +18,11 @@ public class ApplyStatus : BaseSkillEffect
             switch (item.Key.ToLowerInvariant())
             {
                 case "armor":
+                    result.Add(new StatusInfo
+                    {
+                        type = StatusTypes.Armor,
+                        value = item.Value
+                    });
                     break;
                 case "burn":
                     {
@@ -74,17 +79,6 @@ public class ApplyStatus : BaseSkillEffect
                         result.Add(newStatus);
                     }
                     break;
-                case "fear":
-                    {
-                        var newStatus = new StatusInfo
-                        {
-                            type = StatusTypes.Fear,
-                            value = item.Value
-                        };
-
-                        result.Add(newStatus);
-                    }
-                    break;
                 case "freeze":
                     {
                         var newStatus = new StatusInfo
@@ -128,11 +122,32 @@ public class ApplyStatus : BaseSkillEffect
         UnitController target,
         Dictionary<string, int> skillData)
     {
+        Execute(caster, target, skillData, null);
+    }
+
+    public override void Execute(
+        UnitController caster,
+        UnitController target,
+        Dictionary<string, int> skillData,
+        BaseSkill sourceSkill)
+    {
         var statusList = FindAllStatusEffects(skillData);
         // for each var status in statusList
         foreach (var status in statusList)
         {
-            StatusManager.Instance.ApplyStatusEffect(target, status.type, status.value);
+            int secondaryValue = 0;
+            if (status.type == StatusTypes.Usage_Cooldown &&
+                skillData.TryGetValue("usage_cooldown_duration", out int duration))
+            {
+                secondaryValue = duration;
+            }
+
+            StatusManager.Instance.ApplyStatusEffect(
+                target,
+                status.type,
+                status.value,
+                sourceSkill,
+                secondaryValue);
         }
     }
 }

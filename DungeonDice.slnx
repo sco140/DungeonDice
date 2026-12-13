@@ -1,4 +1,6 @@
 ﻿<Solution>
-  <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="DungeonDice.Runtime.csproj" />
+  <Project Path="DungeonDice.StatusTests.csproj" />
+  <Project Path="TextMeshPro.Examples.csproj" />
+  <Project Path="DungeonDice.Editor.csproj" />
 </Solution>

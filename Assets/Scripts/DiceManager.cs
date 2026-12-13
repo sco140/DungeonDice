@@ -36,7 +36,8 @@ public class DiceManager : MonoBehaviour
     /// <summary>
     /// A list to keep track of the retrieved resources from the dice rolls.
     /// </summary>
-    private List<BaseDice.DieFace<ResourceFaceResult>> m_lstRetrievedResource = new List<BaseDice.DieFace<ResourceFaceResult>>();
+    private List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)> m_lstRetrievedResource =
+        new List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)>();
     private readonly List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)> m_lstRetrievedBurn =
         new List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)>();
     private int m_settledDiceCount;
@@ -250,37 +251,43 @@ public class DiceManager : MonoBehaviour
     {
         // Processed resource faces are accumulated into the team resource totals.
 
-        int red = 0;
-        int blue = 0;
-        int yellow = 0;
-
-        // Process the results and update the resources accordingly.
-        foreach (var face in Instance.m_lstRetrievedResource)
+        var resourcesByOwner = new Dictionary<UnitController, (int red, int blue, int yellow)>();
+        foreach (var entry in Instance.m_lstRetrievedResource)
         {
-            switch (face.m_type)
+            if (!resourcesByOwner.TryGetValue(entry.owner, out var resources))
+            {
+                resources = (0, 0, 0);
+            }
+
+            switch (entry.face.m_type)
             {
                 case ResourceFaceResult.Red:
-                    red += face.amount;
+                    resources.red += entry.face.amount;
                     break;
                 case ResourceFaceResult.Blue:
-                    blue += face.amount;
+                    resources.blue += entry.face.amount;
                     break;
                 case ResourceFaceResult.Yellow:
-                    yellow += face.amount;
+                    resources.yellow += entry.face.amount;
                     break;
             }
+
+            resourcesByOwner[entry.owner] = resources;
         }
 
         if (Instance.m_lstRetrievedResource.Count > 0)
         {
-            Debug.Log($"Dice result Red:{red} | Yellow:{yellow} | Blue:{blue}");
-
-            EventManager.TriggerEvent(EventNames.RequestResourceUpdate, new Event_ResourceUpdate
+            foreach (var entry in resourcesByOwner)
             {
-                red = red,
-                blue = blue,
-                yellow = yellow
-            });
+                Debug.Log($"Dice result Red:{entry.Value.red} | Yellow:{entry.Value.yellow} | Blue:{entry.Value.blue}");
+                EventManager.TriggerEvent(EventNames.RequestResourceUpdate, new Event_ResourceUpdate
+                {
+                    source = entry.Key,
+                    red = entry.Value.red,
+                    blue = entry.Value.blue,
+                    yellow = entry.Value.yellow
+                });
+            }
 
             EventManager.TriggerEvent(EventNames.AfterResourceDiceRoll);
         }
@@ -328,7 +335,7 @@ public class DiceManager : MonoBehaviour
         BaseDice.DieFace<ResourceFaceResult> result)
     {
         Debug.Log($"Resource dice result for {dieName}, owner {owner?.name}: face {result.m_diceFaceIndex}");
-        Instance.m_lstRetrievedResource.Add(result);
+        Instance.m_lstRetrievedResource.Add((owner, result));
         CompleteSettledDie();
     }
 

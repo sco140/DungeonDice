@@ -447,7 +447,7 @@ GameObject:
   - component: {fileID: 108462359}
   - component: {fileID: 108462361}
   m_Layer: 5
-  m_Name: Panel
+  m_Name: DiceRollerController
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

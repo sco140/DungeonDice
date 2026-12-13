@@ -30,12 +30,37 @@ public class GameManager : MonoBehaviour
 
     public void EndTurn()
     {
-        // TODO: This should go to the next player or AI turn, but for now, it just starts the turn again.
+        foreach (var unit in PlayerTeamManager.Instance.GetTeam())
+        {
+            if (unit != null)
+            {
+                EventManager.TriggerEventImmediate(
+                    EventNames.BeforeTurnEnd,
+                    new TurnEventMessage(unit));
+                EventManager.TriggerEventImmediate(
+                    EventNames.AfterTurnEnd,
+                    new TurnEventMessage(unit));
+            }
+        }
+
         StartTurn();
     }
 
     public void StartTurn()
     {
+        foreach (var unit in PlayerTeamManager.Instance.GetTeam())
+        {
+            if (unit != null)
+            {
+                EventManager.TriggerEventImmediate(
+                    EventNames.BeforeTurnStart,
+                    new TurnEventMessage(unit));
+                EventManager.TriggerEventImmediate(
+                    EventNames.AfterTurnStart,
+                    new TurnEventMessage(unit));
+            }
+        }
+
         var diceEntries = new List<DiceRollEntry>();
         foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {

@@ -9,4 +9,13 @@ public abstract class BaseSkillEffect : ScriptableObject
         UnitController caster,
         UnitController target,
         SkillDataTable skillData);
+
+    public virtual void Execute(
+        UnitController caster,
+        UnitController target,
+        SkillDataTable skillData,
+        BaseSkill sourceSkill)
+    {
+        Execute(caster, target, skillData);
+    }
 }

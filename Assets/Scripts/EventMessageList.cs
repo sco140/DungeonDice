@@ -7,6 +7,39 @@ namespace GameUtility
     {
         public Dictionary<string, int> m_parameters = new();
     }
+
+    public sealed class TurnEventMessage : EventMessage
+    {
+        public UnitController Unit { get; }
+
+        public TurnEventMessage(UnitController unit)
+        {
+            Unit = unit;
+        }
+    }
+
+    public sealed class SkillActivationEventMessage : EventMessage
+    {
+        public UnitController Caster { get; }
+        public BaseSkill Skill { get; }
+        public IReadOnlyList<UnitController> Targets { get; }
+        public bool Cancelled { get; private set; }
+
+        public SkillActivationEventMessage(
+            UnitController caster,
+            BaseSkill skill,
+            IReadOnlyList<UnitController> targets)
+        {
+            Caster = caster;
+            Skill = skill;
+            Targets = targets;
+        }
+
+        public void Cancel()
+        {
+            Cancelled = true;
+        }
+    }
     public class DamageEventMessage : EventMessage
     {
         public enum DamageOwnerType

@@ -70,7 +70,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         }
 
         var damageEvent = new DamageEventMessage(this, owner, damage, damageType);
-        EventManager.TriggerEvent(EventNames.BeforeDamageApplied, damageEvent);
+        EventManager.TriggerEventImmediate(EventNames.BeforeDamageTaken, damageEvent);
 
         damage = Mathf.Max(0, damageEvent.GetDamageValue());
         m_health = Mathf.Max(0, m_health - damage);
@@ -79,7 +79,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
             $"<color=purple>Unit {name} took {damage} damage.</color>");
 
 
-        EventManager.TriggerEvent(EventNames.AfterDamageApplied, damageEvent);
+        EventManager.TriggerEventImmediate(EventNames.AfterDamageTaken, damageEvent);
 
         if (IsDefeated)
         {

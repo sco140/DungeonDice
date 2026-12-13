@@ -93,10 +93,41 @@ public class SkillMenuHandler : MonoBehaviour
         UnitController caster,
         List<UnitController> targets)
     {
+        if (skill == null || caster == null || targets == null)
+        {
+            return;
+        }
+
+        if (StatusManager.Instance != null &&
+            !StatusManager.Instance.CanActivateSkill(caster, skill))
+        {
+            return;
+        }
+
+        TeamManager team = caster is EnemyUnitController
+            ? EnemyTeamManager.Instance
+            : PlayerTeamManager.Instance;
+        if (team == null || !team.TrySpend(skill.ManaCost))
+        {
+            return;
+        }
+
+        var activation = new SkillActivationEventMessage(caster, skill, targets);
+        EventManager.TriggerEventImmediate(EventNames.BeforeSkillActivate, activation);
+        if (activation.Cancelled)
+        {
+            return;
+        }
+
         foreach (var target in targets)
         {
-            skill.Execute(caster, target);
+            if (target != null)
+            {
+                skill.Execute(caster, target, skill);
+            }
         }
+
+        EventManager.TriggerEventImmediate(EventNames.AfterSkillActivate, activation);
     }
 
     public void HideSkillMenu()

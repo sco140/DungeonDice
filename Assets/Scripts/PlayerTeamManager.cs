@@ -42,7 +42,14 @@ public class PlayerTeamManager : TeamManager
         }
         
         // Send the event to all listeners to update affect this value.
-        EventManager.TriggerEvent(EventNames.BeforeResourceUpdate, eventData);
+        eventData.target = Instance;
+        EventManager.TriggerEventImmediate(EventNames.BeforeResourceGain, eventData);
+        EventManager.TriggerEventImmediate(EventNames.BeforeResourceUpdate, eventData);
+
+        if (eventData.Cancelled)
+        {
+            return;
+        }
 
         // Applying all changes to the skill resources
         // after all listeners have had a chance to modify them.
@@ -50,9 +57,9 @@ public class PlayerTeamManager : TeamManager
         Instance.m_blue += eventData.blue;
         Instance.m_yellow += eventData.yellow;
 
-        EventManager.TriggerEvent(EventNames.ResourceUIUpdate, eventData);
+        EventManager.TriggerEventImmediate(EventNames.ResourceUIUpdate, eventData);
 
-        // Send the event to all listeners to update affect this value.
-        EventManager.TriggerEvent(EventNames.AfterResourceUpdate, eventData);
+        EventManager.TriggerEventImmediate(EventNames.AfterResourceUpdate, eventData);
+        EventManager.TriggerEventImmediate(EventNames.AfterResourceGain, eventData);
     }
 }

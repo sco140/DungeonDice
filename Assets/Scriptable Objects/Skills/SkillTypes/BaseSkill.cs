@@ -25,13 +25,23 @@ public abstract class BaseSkill : ScriptableObject
     [SerializeField]
     public SkillDataTable m_skillData;
     public List<BaseSkillEffect> m_skillEffectList;
+    public virtual Mana ManaCost => default;
+
     public virtual void Execute(
      UnitController caster,
      UnitController target)
     {
+        Execute(caster, target, this);
+    }
+
+    public virtual void Execute(
+        UnitController caster,
+        UnitController target,
+        BaseSkill sourceSkill)
+    {
         foreach (var effect in m_skillEffectList)
         {
-            effect.Execute(caster, target, m_skillData);
+            effect.Execute(caster, target, m_skillData, sourceSkill);
         }
     }
 }

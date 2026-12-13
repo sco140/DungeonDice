@@ -10,12 +10,20 @@ namespace GameUtility
         public const string RequestResourceUpdate = "RequestResourceUpdate";
         public const string RequestTarget = "RequestTarget";
         // Gameplay Events
-        public const string BeforeDamageApplied = "BeforeDamageApplied";
-        public const string AfterDamageApplied = "AfterDamageApplied";
+        public const string BeforeDamageTaken = "BeforeDamageTaken";
+        public const string AfterDamageTaken = "AfterDamageTaken";
         public const string BeforeHealingApplied = "BeforeHealingApplied";
         public const string AfterHealingApplied = "AfterHealingApplied";
         public const string BeforeStatusApplied = "BeforeStatusApplied";
         public const string AfterStatusApplied = "AfterStatusApplied";
+        public const string BeforeTurnStart = "BeforeTurnStart";
+        public const string AfterTurnStart = "AfterTurnStart";
+        public const string BeforeTurnEnd = "BeforeTurnEnd";
+        public const string AfterTurnEnd = "AfterTurnEnd";
+        public const string BeforeSkillActivate = "BeforeSkillActivate";
+        public const string AfterSkillActivate = "AfterSkillActivate";
+        public const string BeforeResourceGain = "BeforeResourceGain";
+        public const string AfterResourceGain = "AfterResourceGain";
         public const string BeforeUnitAttack = "BeforeUnitAttack";
         public const string AfterUnitAttack = "AfterUnitAttack";
         public const string BeforeUnitDeath = "BeforeUnitDeath";

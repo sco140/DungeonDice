@@ -1,12 +1,20 @@
 using UnityEngine;
 using System;
+using GameUtility;
 
 public class Event_ResourceUpdate
 {
     public TeamManager target;
+    public UnitController source;
     public int red = 0;
     public int blue = 0;
     public int yellow = 0;
+    public bool Cancelled { get; private set; }
+
+    public void Cancel()
+    {
+        Cancelled = true;
+    }
 }
 public class TeamManager : MonoBehaviour, IHighlightObject
 {
@@ -89,5 +97,25 @@ public class TeamManager : MonoBehaviour, IHighlightObject
     public Tuple<int, int, int> GetResources()
     {
         return new Tuple<int, int, int>(m_red, m_blue, m_yellow);
+    }
+
+    public bool CanAfford(Mana cost)
+    {
+        return m_red >= cost.m_red &&
+            m_blue >= cost.m_blue &&
+            m_yellow >= cost.m_yellow;
+    }
+
+    public bool TrySpend(Mana cost)
+    {
+        if (!CanAfford(cost))
+        {
+            return false;
+        }
+
+        m_red -= (int)cost.m_red;
+        m_blue -= (int)cost.m_blue;
+        m_yellow -= (int)cost.m_yellow;
+        return true;
     }
 }
