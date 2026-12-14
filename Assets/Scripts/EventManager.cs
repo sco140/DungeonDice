@@ -176,7 +176,7 @@ namespace GameUtility
         }
         public static void Unregister(string eventName, Action function)
         {
-            if (function == null || !EnsureInstance())
+            if (function == null || !Instance)
             {
                 return;
             }
@@ -202,7 +202,7 @@ namespace GameUtility
         }
         public static void Unregister<I>(string eventName, Action<I> function)
         {
-            if (function == null || !EnsureInstance())
+            if (function == null || !Instance)
             {
                 return;
             }
@@ -227,7 +227,7 @@ namespace GameUtility
 
         public static void Unregister<I, J>(string eventName, Action<I, J> function)
         {
-            if (function == null || !EnsureInstance())
+            if (function == null || !Instance)
             {
                 return;
             }
@@ -251,7 +251,7 @@ namespace GameUtility
 
         public static void Unregister<I, J, K>(string eventName, Action<I, J, K> function)
         {
-            if (function == null || !EnsureInstance())
+            if (function == null || !Instance)
             {
                 return;
             }
