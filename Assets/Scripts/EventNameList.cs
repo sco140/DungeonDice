@@ -7,8 +7,17 @@ namespace GameUtility
         public const string ResourceUIUpdate = "ResourceUIUpdate";
         public const string UnitClicked = "UnitClicked";
         public const string CancelClicked = "CancelClicked";
+        public const string CancelBtnSetup = "CancelBtnSetup";
         public const string RequestResourceUpdate = "RequestResourceUpdate";
         public const string RequestTarget = "RequestTarget";
+        public const string EndTurn = "EndTurn";
+        public const string Confirm = "Confirm";
+        public const string EndTurnSetup = "EndTurnSetup";
+        public const string ConfirmBtnSetup = "ConfirmBtnSetup";
+        public const string ToggleRightSideBtn = "ToggleRightSideBtn";
+        public const string ToggleLeftSideBtn = "ToggleLeftSideBtn";
+        public const string AcquireSideButtonLock = "AcquireSideButtonLock";
+        public const string ReleaseSideButtonLock = "ReleaseSideButtonLock";
         // Gameplay Events
         public const string BeforeDamageTaken = "BeforeDamageTaken";
         public const string AfterDamageTaken = "AfterDamageTaken";

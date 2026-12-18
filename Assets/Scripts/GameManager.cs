@@ -8,10 +8,64 @@ public enum UnitType
     ENEMY = 1,
     MAX
 }
-[RequireComponent(typeof(EventManager), typeof(UnitInteractionHandler))]
+[RequireComponent(
+    typeof(EventManager),
+    typeof(UnitInteractionHandler))]
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
+    private static SideButtonInteractability s_sideButtons;
+    private static EventManager s_sideButtonEventManager;
+
+    public static SideButtonInteractability SideButtons
+    {
+        get
+        {
+            EnsureSideButtonEvents();
+            return s_sideButtons;
+        }
+    }
+
+    public static void DetachSideButton(SideButton side, UnityEngine.UI.Button button)
+    {
+        s_sideButtons?.Detach(side, button);
+    }
+
+    public static void HideSideButtonIfInitialized(SideButton side)
+    {
+        s_sideButtons?.SetVisibility(side, false);
+    }
+
+    public static void EnsureSideButtonEvents()
+    {
+        if (s_sideButtons == null)
+        {
+            s_sideButtons = new SideButtonInteractability();
+        }
+        if (s_sideButtonEventManager != null && s_sideButtonEventManager == EventManager.Instance)
+        {
+            return;
+        }
+
+        EventManager.Register(EventNames.AcquireSideButtonLock,
+            new EventHandler<SideButtonInputLock>(s_sideButtons.Acquire));
+        EventManager.Register(EventNames.ReleaseSideButtonLock,
+            new EventHandler<SideButtonInputLock>(s_sideButtons.Release));
+        s_sideButtonEventManager = EventManager.Instance;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSideButtons()
+    {
+        if (s_sideButtonEventManager != null && s_sideButtonEventManager == EventManager.Instance && s_sideButtons != null)
+        {
+            EventManager.Unregister<SideButtonInputLock>(EventNames.AcquireSideButtonLock, s_sideButtons.Acquire);
+            EventManager.Unregister<SideButtonInputLock>(EventNames.ReleaseSideButtonLock, s_sideButtons.Release);
+        }
+        s_sideButtons = null;
+        s_sideButtonEventManager = null;
+        Instance = null;
+    }
 
     private void Awake()
     {
@@ -21,10 +75,22 @@ public class GameManager : MonoBehaviour
             return;
         }
         Instance = this;
+        EnsureSideButtonEvents();
+        EventManager.Register(EventNames.EndTurn, new EventHandler(EndTurn));
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            EventManager.Unregister(EventNames.EndTurn, EndTurn);
+            Instance = null;
+        }
     }
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        SkillMenuHandler.GetInstance().HideSkillMenu();
         StartTurn();
     }
 
@@ -48,6 +114,7 @@ public class GameManager : MonoBehaviour
 
     public void StartTurn()
     {
+        EventManager.TriggerEvent(EventNames.EndTurnSetup);
         foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {
             if (unit != null)

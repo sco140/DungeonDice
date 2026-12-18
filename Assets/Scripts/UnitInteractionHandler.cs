@@ -41,7 +41,7 @@ public class TargetRequestEventData
     /// <summary>
     /// Set the target request parameters.
     /// </summary>
-    /// <param name="maxTargetNumber"></param>
+    /// <param name="maxTargetNumber">Maximum selectable targets; must be positive.</param>
     /// <param name="isMaxRequired"> Forces the system to require the maximum number of targets. 
     /// If maxTargetNumber is 1, this will be automatically set to true.</param>
     /// <param name="targetScope"></param>
@@ -76,6 +76,9 @@ public class UnitInteractionHandler : MonoBehaviour
         EventManager.Register(
             EventNames.RequestTarget,
             new GameUtility.EventHandler<TargetRequestEventData>(RequestTarget));
+
+        EventManager.Register(EventNames.CancelClicked, new GameUtility.EventHandler(CancelInteraction));
+        EventManager.Register(EventNames.Confirm, new GameUtility.EventHandler(RequestComplete));
     }
 
     public void OnDestroy()
@@ -87,6 +90,9 @@ public class UnitInteractionHandler : MonoBehaviour
         EventManager.Unregister<TargetRequestEventData>(
             EventNames.RequestTarget,
             RequestTarget);
+        EventManager.Unregister(EventNames.CancelClicked, CancelInteraction);
+        EventManager.Unregister(EventNames.Confirm, RequestComplete);
+        GameManager.HideSideButtonIfInitialized(SideButton.Left);
     }
 
     public InteractionMode InteractionMode { get; private set; } = InteractionMode.DEFAULT;
@@ -131,6 +137,12 @@ public class UnitInteractionHandler : MonoBehaviour
 
     public void RequestTarget(TargetRequestEventData eventData)
     {
+        if (eventData == null || eventData.m_maxTargetNumber <= 0)
+        {
+            Debug.LogError("Target requests require a positive maximum target count.");
+            return;
+        }
+
         if (InteractionMode == InteractionMode.SELECT_TARGET)
         {
             ClearTargetRequest();
@@ -157,9 +169,9 @@ public class UnitInteractionHandler : MonoBehaviour
             target.Highlight();
         });
 
-        EventManager.Register(
-            EventNames.CancelClicked,
-            new GameUtility.EventHandler(ClearTargetRequest));
+        GameManager.SideButtons.SetVisibility(SideButton.Left, true);
+        EventManager.TriggerEvent(EventNames.ConfirmBtnSetup);
+        EventManager.TriggerEvent(EventNames.CancelBtnSetup);
     }
 
     public void ClearTargetRequest()
@@ -174,21 +186,36 @@ public class UnitInteractionHandler : MonoBehaviour
 
         m_lstHighlightedTargets.Clear();
         InteractionMode = InteractionMode.DEFAULT;
+
         // Clear any previously selected targets
         m_lstSelectedTargets.Clear();
 
-        EventManager.Unregister(
-            EventNames.CancelClicked,
-            ClearTargetRequest);
+        GameManager.SideButtons.SetVisibility(SideButton.Left, false);
+    }
+
+    private void CancelInteraction()
+    {
+        if (InteractionMode == InteractionMode.SELECT_TARGET)
+        {
+            ClearTargetRequest();
+            EventManager.TriggerEvent(EventNames.EndTurnSetup);
+        }
+        else
+        {
+            SkillMenuHandler.GetInstance().HideSkillMenu();
+            GameManager.SideButtons.SetVisibility(SideButton.Left, false);
+        }
     }
 
     private void HandleDefaultInteraction(UnitController unit)
     {
-        EventManager.Register(
-            EventNames.CancelClicked,
-            new GameUtility.EventHandler(ClearTargetRequest));
-
         SkillMenuHandler.GetInstance().MoveToUnit(unit);
+        bool menuOpened = unit.LstSkills != null;
+        GameManager.SideButtons.SetVisibility(SideButton.Left, menuOpened);
+        if (menuOpened)
+        {
+            EventManager.TriggerEvent(EventNames.CancelBtnSetup);
+        }
     }
 
     private void HandleTargetInteraction(UnitController unit)
@@ -200,14 +227,13 @@ public class UnitInteractionHandler : MonoBehaviour
             return;
         }
 
+        if (m_lstSelectedTargets.Count >= m_currentTargetRequest.m_maxTargetNumber)
+        {
+            return;
+        }
+
         m_lstSelectedTargets.Add(unit);
         unit.Unhighlight();
-
-        if (m_currentTargetRequest.m_isMaxRequired &&
-            m_lstSelectedTargets.Count >= m_currentTargetRequest.m_maxTargetNumber)
-        {
-            RequestComplete();
-        }
     }
 
     public void RequestComplete()
@@ -249,6 +275,7 @@ public class UnitInteractionHandler : MonoBehaviour
                 }
             }
         }
+
         if (eventData.m_targetScope.HasFlag(TargetScope.ENEMY))
         {
             // Highlight the enemy team units

@@ -155,21 +155,58 @@ public class BurnStatusEffect : BaseStatusEffect
 }
 public class StatusManager : MonoBehaviour
 {
-    public static StatusManager Instance { get; private set; }
+    private static StatusManager s_instance;
+    public static StatusManager Instance
+    {
+        get
+        {
+            if (s_instance == null)
+            {
+                s_instance = null;
+            }
+            return s_instance;
+        }
+        private set => s_instance = value;
+    }
 
     Dictionary<StatusTypes, List<BaseStatusEffect>> m_statusEffects = new();
     bool m_isResolvingCarrionArmor;
 
     private void Awake()
     {
+        Initialize();
+    }
+
+    /// <summary>
+    /// Establishes this component as the StatusManager singleton. Awake calls this during
+    /// normal runtime startup; EditMode tests may call it explicitly because Unity does not
+    /// run the normal MonoBehaviour lifecycle there. Repeated calls on this instance are safe.
+    /// </summary>
+    public void Initialize()
+    {
         if (Instance != null && Instance != this)
         {
-            Destroy(gameObject);
+            if (Application.isPlaying)
+            {
+                Destroy(gameObject);
+            }
+            else
+            {
+                DestroyImmediate(gameObject);
+            }
+            return;
+        }
+
+        if (Instance == this)
+        {
             return;
         }
 
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+        if (Application.isPlaying)
+        {
+            DontDestroyOnLoad(gameObject);
+        }
     }
     private void OnDestroy()
     {

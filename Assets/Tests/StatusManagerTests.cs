@@ -18,6 +18,7 @@ public sealed class StatusManagerTests
         m_eventManagerObject.AddComponent<EventManager>();
         m_statusManagerObject = new GameObject("StatusManager");
         m_statusManager = m_statusManagerObject.AddComponent<StatusManager>();
+        m_statusManager.Initialize();
     }
 
     [TearDown]
@@ -27,9 +28,64 @@ public sealed class StatusManagerTests
         {
             Object.DestroyImmediate(obj);
         }
+        m_objects.Clear();
 
         Object.DestroyImmediate(m_statusManagerObject);
         Object.DestroyImmediate(m_eventManagerObject);
+    }
+
+    [Test]
+    public void InitializeEstablishesSingleton()
+    {
+        Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
+    }
+
+    [Test]
+    public void RepeatedInitializePreservesSingletonAndExistingEffects()
+    {
+        var unit = CreateUnit("Unit");
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Armor, 2);
+
+        m_statusManager.Initialize();
+        m_statusManager.Initialize();
+
+        Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Armor), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void DuplicateInitializationDestroysDuplicateWithoutReplacingSingleton()
+    {
+        var duplicateObject = new GameObject("DuplicateStatusManager");
+        m_objects.Add(duplicateObject);
+        var duplicate = duplicateObject.AddComponent<StatusManager>();
+
+        duplicate.Initialize();
+
+        Assert.That(duplicateObject == null, Is.True);
+        Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
+    }
+
+    [Test]
+    public void DestroyingOwnerClearsSingletonAndAllowsReplacement()
+    {
+        Object.DestroyImmediate(m_statusManagerObject);
+        Assert.That(StatusManager.Instance, Is.Null);
+
+        m_statusManagerObject = new GameObject("ReplacementStatusManager");
+        m_statusManager = m_statusManagerObject.AddComponent<StatusManager>();
+        m_statusManager.Initialize();
+        Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
+    }
+
+    [Test]
+    public void DestroyingUninitializedManagerDoesNotClearSingleton()
+    {
+        var otherObject = new GameObject("OtherStatusManager");
+        otherObject.AddComponent<StatusManager>();
+        Object.DestroyImmediate(otherObject);
+
+        Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
     }
 
     [Test]

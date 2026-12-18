@@ -2,7 +2,9 @@
 	"name": "DungeonDice.StatusTests",
 	"rootNamespace": "",
 	"references": [
-		"DungeonDice.Runtime"
+		"DungeonDice.Runtime",
+		"Unity.ugui",
+		"Unity.TextMeshPro"
 	],
 	"includePlatforms": [
 		"Editor"

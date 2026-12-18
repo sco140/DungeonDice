@@ -1,6 +1,7 @@
 using GameUtility;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public sealed class DiceRollEntry
 {
@@ -59,10 +60,26 @@ public class DiceManager : MonoBehaviour
     private int m_activeDiceCount;
     // A flag to indicate whether the dice are currently idle.
     private bool m_isIdle = true;
+    private SideButtonInputLock m_rollLock;
+    private Scene m_rollScene;
+    private bool m_applicationQuitting;
+
+    private void OnApplicationQuit()
+    {
+        m_applicationQuitting = true;
+    }
+
     private void OnDestroy()
     {
+        if (Instance != this)
+        {
+            return;
+        }
+        SceneManager.sceneUnloaded -= OnSceneUnloaded;
+        CancelRoll();
         EventManager.Unregister<DiceRollRequest>(EventNames.SetUpDice, SetUpDice);
-        EventManager.Unregister<Vector3>("LaunchDice", LaunchDice);
+        EventManager.Unregister<Vector3>(EventNames.LaunchDice, LaunchDice);
+        Instance = null;
     }
     private void Awake()
     {
@@ -92,8 +109,42 @@ public class DiceManager : MonoBehaviour
         }
 
         DontDestroyOnLoad(gameObject);
+        SceneManager.sceneUnloaded += OnSceneUnloaded;
         EventManager.Register(EventNames.SetUpDice, new EventHandler<DiceRollRequest>(SetUpDice));
         EventManager.Register(EventNames.LaunchDice, new EventHandler<Vector3>(LaunchDice));
+    }
+
+    private void OnSceneUnloaded(Scene scene)
+    {
+        if (scene == m_rollScene)
+        {
+            CancelRoll();
+            m_spawnedDiceList.Clear();
+            m_rollScene = default;
+        }
+    }
+
+    private void CancelRoll()
+    {
+        if (m_rollLock == null)
+        {
+            return;
+        }
+        var token = m_rollLock;
+        m_rollLock = null;
+        m_lstRetrievedResource.Clear();
+        m_lstRetrievedBurn.Clear();
+        m_settledDiceCount = 0;
+        m_activeDiceCount = 0;
+        if (!m_isIdle)
+        {
+            Physics.gravity = new Vector3(0, -9.81f, 0);
+        }
+        m_isIdle = true;
+        if (!m_applicationQuitting || EventManager.Instance != null)
+        {
+            token.Release();
+        }
     }
 
     // Update is called once per frame
@@ -125,6 +176,31 @@ public class DiceManager : MonoBehaviour
         {
             Debug.LogError("Dice setup requires at least one die.");
             return;
+        }
+
+        if (Instance == null || Instance.diePrefab == null || Instance.diceSpawnPoint == null ||
+            !Instance.diePrefab.TryGetComponent<DiceHandler>(out _) ||
+            !Instance.diePrefab.TryGetComponent<Rigidbody>(out _))
+        {
+            Debug.LogError("Dice setup requires a manager, spawn point, and die prefab with DiceHandler and Rigidbody.");
+            return;
+        }
+        foreach (var entry in rollRequest.DiceEntries)
+        {
+            if (entry == null || entry.Dice == null)
+            {
+                Debug.LogError("Dice setup contains an unassigned die.");
+                return;
+            }
+        }
+
+        Instance.m_rollScene = Instance.diceSpawnPoint.scene;
+        var previousLock = Instance.m_rollLock;
+        Instance.m_rollLock = new SideButtonInputLock();
+        Instance.m_rollLock.Acquire();
+        if (previousLock != null)
+        {
+            previousLock.Release();
         }
 
         var diceList = Instance.m_spawnedDiceList;
@@ -186,9 +262,10 @@ public class DiceManager : MonoBehaviour
         {
             diceList[i].SetActive(false);
         }
-    }
 
-    /// <summary>
+        }
+
+        /// <summary>
     /// Launch the dice in the specified direction.
     /// </summary>
     /// <param name="toVector">Represents the direction and magnitude of the launch</param>
@@ -249,10 +326,41 @@ public class DiceManager : MonoBehaviour
 
     private static void CompleteDiceRoll()
     {
-        // Processed resource faces are accumulated into the team resource totals.
+        var manager = Instance;
+        var completedLock = manager.m_rollLock;
+        var resources = new List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)>(manager.m_lstRetrievedResource);
+        var burns = new List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)>(manager.m_lstRetrievedBurn);
+        manager.m_rollLock = null;
+        manager.m_lstRetrievedResource.Clear();
+        manager.m_lstRetrievedBurn.Clear();
+        manager.m_settledDiceCount = 0;
+        manager.m_activeDiceCount = 0;
+        manager.m_isIdle = true;
+        Physics.gravity = new Vector3(0, -9.81f, 0);
+        try
+        {
+            ProcessRollResults(resources, burns);
+            EventManager.TriggerEvent(EventNames.AfterDiceRoll);
+            if (manager != null && manager.m_rollLock == null)
+            {
+                EventManager.TriggerEvent(EventNames.DisableDiceLaunch);
+            }
+        }
+        finally
+        {
+            if (completedLock != null)
+            {
+                completedLock.Release();
+            }
+        }
+    }
 
+    private static void ProcessRollResults(
+        List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)> resourceResults,
+        List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)> burnResults)
+    {
         var resourcesByOwner = new Dictionary<UnitController, (int red, int blue, int yellow)>();
-        foreach (var entry in Instance.m_lstRetrievedResource)
+        foreach (var entry in resourceResults)
         {
             if (!resourcesByOwner.TryGetValue(entry.owner, out var resources))
             {
@@ -275,7 +383,7 @@ public class DiceManager : MonoBehaviour
             resourcesByOwner[entry.owner] = resources;
         }
 
-        if (Instance.m_lstRetrievedResource.Count > 0)
+        if (resourceResults.Count > 0)
         {
             foreach (var entry in resourcesByOwner)
             {
@@ -292,7 +400,7 @@ public class DiceManager : MonoBehaviour
             EventManager.TriggerEvent(EventNames.AfterResourceDiceRoll);
         }
 
-        foreach (var burnResult in Instance.m_lstRetrievedBurn)
+        foreach (var burnResult in burnResults)
         {
             if (burnResult.owner == null)
             {
@@ -319,17 +427,9 @@ public class DiceManager : MonoBehaviour
             }
         }
 
-        EventManager.TriggerEvent(EventNames.AfterDiceRoll);
-        EventManager.TriggerEvent("DisableDiceLaunch");
+        }
 
-        Instance.m_lstRetrievedResource.Clear();
-        Instance.m_lstRetrievedBurn.Clear();
-        Instance.m_settledDiceCount = 0;
-        Instance.m_isIdle = true;
-        Physics.gravity = new Vector3(0, -9.81f, 0);
-    }
-
-    public static void ProcessDiceValue(
+        public static void ProcessDiceValue(
         string dieName,
         UnitController owner,
         BaseDice.DieFace<ResourceFaceResult> result)

@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using GameUtility;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+public sealed class UnitInteractionVisibilityTests
+{
+    private GameObject m_leftObject;
+    private GameObject m_rightObject;
+    private GameObject m_menuObject;
+    private GameObject m_interactionObject;
+    private GameObject m_teamObject;
+    private GameObject m_unitObject;
+    private UnitInteractionHandler m_interaction;
+    private SkillMenuHandler m_menu;
+    private Button m_leftButton;
+    private Button m_rightButton;
+    private UnitController m_unit;
+
+    [SetUp]
+    public void SetUp()
+    {
+        ResetOwner();
+        m_leftObject = CreateButton("Left");
+        m_rightObject = CreateButton("Right");
+        m_leftButton = m_leftObject.GetComponent<Button>();
+        m_rightButton = m_rightObject.GetComponent<Button>();
+        Invoke(m_leftObject.AddComponent<LeftSideButtonHandler>(), "Awake");
+        Invoke(m_rightObject.AddComponent<RightSideButtonHandler>(), "Awake");
+
+        m_menuObject = new GameObject("SkillMenu", typeof(Canvas));
+        m_menu = m_menuObject.AddComponent<SkillMenuHandler>();
+        m_menu.Awake();
+        m_menu.HideSkillMenu();
+
+        m_unitObject = new GameObject("Unit");
+        m_unit = m_unitObject.AddComponent<VisibilityTestUnitController>();
+        m_unit.m_objSkillMenuPosition = m_unitObject;
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(m_unit, Array.Empty<BaseSkill>());
+
+        m_teamObject = new GameObject("Team");
+        var team = m_teamObject.AddComponent<PlayerTeamManager>();
+        typeof(PlayerTeamManager).GetProperty("Instance").SetValue(null, team);
+        typeof(TeamManager).GetField("m_Units", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(team, new[] { m_unit });
+
+        m_interactionObject = new GameObject("Interaction");
+        m_interaction = m_interactionObject.AddComponent<UnitInteractionHandler>();
+        var gameManager = m_interactionObject.AddComponent<GameManager>();
+        typeof(GameManager).GetProperty("Instance").SetValue(null, gameManager);
+        Invoke(m_interaction, "Start");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        m_interaction.OnDestroy();
+        Object.DestroyImmediate(m_interactionObject);
+        Object.DestroyImmediate(m_leftObject);
+        Object.DestroyImmediate(m_rightObject);
+        Object.DestroyImmediate(m_menuObject);
+        Object.DestroyImmediate(m_teamObject);
+        Object.DestroyImmediate(m_unitObject);
+        typeof(PlayerTeamManager).GetProperty("Instance").SetValue(null, null);
+        typeof(SkillMenuHandler).GetField("m_Instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        ResetOwner();
+        if (EventManager.Instance != null)
+        {
+            Object.DestroyImmediate(EventManager.Instance.gameObject);
+        }
+    }
+
+    [Test]
+    public void RepeatedUnitInteractionsShowCancelAndCancelClosesSkillMenu()
+    {
+        EventManager.TriggerEventImmediate(EventNames.ConfirmBtnSetup);
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        ClickUnit();
+        ClickUnit();
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.True);
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(ListenerCount(EventNames.CancelClicked), Is.EqualTo(1));
+        Assert.That(m_leftObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Cancel"));
+
+        m_leftButton.onClick.Invoke();
+
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+        ClickUnit();
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(m_leftButton.interactable, Is.True);
+    }
+
+    [Test]
+    public void UnitWithoutSkillsDoesNotShowCancel()
+    {
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(m_unit, null);
+        ClickUnit();
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+        Assert.That(m_leftObject.activeSelf, Is.False);
+    }
+
+    [Test]
+    public void CancelTargetRequestClearsWithoutExecutingCallback()
+    {
+        int callbacks = 0;
+        m_interaction.RequestTarget(Request(true, _ => callbacks++));
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+
+        m_leftButton.onClick.Invoke();
+
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(callbacks, Is.Zero);
+    }
+
+    [Test]
+    public void CancelTargetSelectionReturnsToEndTurnAndClearsSelectionAndHighlights()
+    {
+        int callbacks = 0;
+        int endTurns = 0;
+        int confirms = 0;
+        EventManager.Register(EventNames.EndTurn, new GameUtility.EventHandler(() => endTurns++));
+        EventManager.Register(EventNames.Confirm, new GameUtility.EventHandler(() => confirms++));
+        var secondObject = new GameObject("SecondUnit");
+        try
+        {
+            var secondUnit = secondObject.AddComponent<VisibilityTestUnitController>();
+            typeof(TeamManager).GetField("m_Units", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(PlayerTeamManager.Instance, new UnitController[] { m_unit, secondUnit });
+            m_interaction.RequestTarget(Request(false, _ => callbacks++));
+            ClickUnit();
+            Assert.That(((VisibilityTestUnitController)m_unit).Highlighted, Is.False);
+            Assert.That(secondUnit.Highlighted, Is.True);
+            Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+
+            m_leftButton.onClick.Invoke();
+
+            Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+            Assert.That(m_leftObject.activeSelf, Is.False);
+            Assert.That(secondUnit.Highlighted, Is.False);
+            Assert.That(typeof(UnitInteractionHandler).GetField("m_currentTargetRequest", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(m_interaction), Is.Null);
+            Assert.That((List<UnitController>)typeof(UnitInteractionHandler).GetField("m_lstSelectedTargets", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(m_interaction), Is.Empty);
+            Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+            Assert.That(m_rightButton.interactable, Is.True);
+            m_rightButton.onClick.Invoke();
+            Assert.That(endTurns, Is.EqualTo(1));
+            Assert.That(confirms, Is.Zero);
+            Assert.That(callbacks, Is.Zero);
+            Assert.That(m_rightButton.interactable, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(secondObject);
+        }
+    }
+
+    [Test]
+    public void CancelTargetSelectionWhileLockedKeepsEndTurnDisabledUntilFinalRelease()
+    {
+        m_interaction.RequestTarget(Request(false, _ => Assert.Fail("Canceled request completed.")));
+        var first = new SideButtonInputLock();
+        var second = new SideButtonInputLock();
+        first.Acquire();
+        second.Acquire();
+
+        // A cancel event may already be in flight when another system acquires a lock.
+        EventManager.TriggerEventImmediate(EventNames.CancelClicked);
+
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+        Assert.That(m_rightButton.interactable, Is.False);
+        first.Release();
+        Assert.That(m_rightButton.interactable, Is.False);
+        second.Release();
+        Assert.That(m_rightButton.interactable, Is.True);
+    }
+
+    [Test]
+    public void ConfirmCompletesRequestAndHidesCancel()
+    {
+        List<UnitController> targets = null;
+        m_interaction.RequestTarget(Request(false, selected => targets = selected));
+        ClickUnit();
+
+        m_rightButton.onClick.Invoke();
+
+        Assert.That(targets, Is.EqualTo(new[] { m_unit }));
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+        Assert.That(m_rightButton.interactable, Is.False);
+    }
+
+    [Test]
+    public void ReachingTargetLimitWaitsForConfirm()
+    {
+        List<UnitController> targets = null;
+        int callbacks = 0;
+        m_interaction.RequestTarget(Request(true, selected => { targets = selected; callbacks++; }));
+
+        ClickUnit();
+
+        Assert.That(callbacks, Is.Zero);
+        Assert.That(targets, Is.Null);
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(((VisibilityTestUnitController)m_unit).Highlighted, Is.False);
+        m_rightButton.onClick.Invoke();
+        Assert.That(callbacks, Is.EqualTo(1));
+        Assert.That(targets, Is.EqualTo(new[] { m_unit }));
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+    }
+
+    [Test]
+    public void TargetLimitRejectsAdditionalUnitAndAllowsDeselectionAndReplacement()
+    {
+        var secondObject = new GameObject("SecondUnit");
+        var thirdObject = new GameObject("ThirdUnit");
+        try
+        {
+            var first = (VisibilityTestUnitController)m_unit;
+            var second = secondObject.AddComponent<VisibilityTestUnitController>();
+            var third = thirdObject.AddComponent<VisibilityTestUnitController>();
+            typeof(TeamManager).GetField("m_Units", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(PlayerTeamManager.Instance, new UnitController[] { first, second, third });
+            List<UnitController> targets = null;
+            m_interaction.RequestTarget(new TargetRequestEventData(2, false, TargetScope.ALLY, TargetType.MULTI,
+                selected => targets = selected));
+
+            ClickUnit(0);
+            ClickUnit(1);
+            ClickUnit(2);
+            Assert.That(targets, Is.Null);
+            Assert.That(first.Highlighted, Is.False);
+            Assert.That(second.Highlighted, Is.False);
+            Assert.That(third.Highlighted, Is.True);
+            Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+
+            ClickUnit(0);
+            Assert.That(first.Highlighted, Is.True);
+            ClickUnit(2);
+            Assert.That(third.Highlighted, Is.False);
+            Assert.That(targets, Is.Null);
+            m_rightButton.onClick.Invoke();
+
+            Assert.That(targets, Is.EqualTo(new UnitController[] { second, third }));
+            Assert.That(first.Highlighted, Is.False);
+            Assert.That(second.Highlighted, Is.False);
+            Assert.That(third.Highlighted, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(secondObject);
+            Object.DestroyImmediate(thirdObject);
+        }
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void NonpositiveTargetLimitIsRejectedWithoutReplacingActiveRequest(int limit)
+    {
+        List<UnitController> targets = null;
+        var invalid = new TargetRequestEventData(limit, false, TargetScope.ALLY, TargetType.MULTI,
+            _ => Assert.Fail("Invalid request completed."));
+        LogAssert.Expect(LogType.Error, "Target requests require a positive maximum target count.");
+        m_interaction.RequestTarget(invalid);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_leftObject.activeSelf, Is.False);
+
+        m_interaction.RequestTarget(Request(true, selected => targets = selected));
+        ClickUnit();
+        LogAssert.Expect(LogType.Error, "Target requests require a positive maximum target count.");
+        m_interaction.RequestTarget(invalid);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(((VisibilityTestUnitController)m_unit).Highlighted, Is.False);
+        m_rightButton.onClick.Invoke();
+        Assert.That(targets, Is.EqualTo(new[] { m_unit }));
+    }
+
+    [Test]
+    public void ReplacingAndClearingRequestsDoesNotAccumulateListeners()
+    {
+        int firstCallbacks = 0;
+        int secondCallbacks = 0;
+        m_interaction.RequestTarget(Request(true, _ => firstCallbacks++));
+        m_interaction.RequestTarget(Request(true, _ => secondCallbacks++));
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(ListenerCount(EventNames.CancelClicked), Is.EqualTo(1));
+        Assert.That(ListenerCount(EventNames.Confirm), Is.EqualTo(1));
+
+        m_interaction.ClearTargetRequest();
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        EventManager.TriggerEventImmediate(EventNames.Confirm);
+        Assert.That(firstCallbacks, Is.Zero);
+        Assert.That(secondCallbacks, Is.Zero);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+    }
+
+    [Test]
+    public void HiddenButtonStillReceivesSetupAndLockDoesNotShowItOnRelease()
+    {
+        var token = new SideButtonInputLock();
+        token.Acquire();
+        EventManager.TriggerEventImmediate(EventNames.CancelBtnSetup);
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_leftObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Cancel"));
+        GameManager.SideButtons.SetVisibility(SideButton.Right, false);
+        EventManager.TriggerEventImmediate(EventNames.ConfirmBtnSetup);
+        Assert.That(m_rightObject.activeSelf, Is.False);
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+
+        m_interaction.RequestTarget(Request(true, _ => { }));
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(m_leftButton.interactable, Is.False);
+        m_interaction.ClearTargetRequest();
+        token.Release();
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_leftButton.interactable, Is.True);
+    }
+
+    private void ClickUnit(int unitId = 0)
+    {
+        m_interaction.OnUnitClicked(new UnitClickedEventData { unitType = UnitType.PLAYER, unitId = unitId });
+    }
+
+    private static TargetRequestEventData Request(bool singleTarget, Action<List<UnitController>> callback)
+    {
+        return new TargetRequestEventData(singleTarget ? 1 : 2, singleTarget, TargetScope.ALLY, TargetType.SINGLE, callback);
+    }
+
+    private static int ListenerCount(string eventName)
+    {
+        var events = (Dictionary<string, List<EventHandlerBase>>)typeof(EventManager)
+            .GetField("m_dEventDictionary", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(EventManager.Instance);
+        return events[eventName].Count;
+    }
+
+    private static GameObject CreateButton(string name)
+    {
+        var button = new GameObject(name, typeof(RectTransform), typeof(Button));
+        var label = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer));
+        label.transform.SetParent(button.transform);
+        label.AddComponent<TextMeshProUGUI>();
+        return button;
+    }
+
+    private static void ResetOwner()
+    {
+        typeof(GameManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+    }
+
+    private static void Invoke(object target, string name, params object[] arguments)
+    {
+        target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, arguments);
+    }
+}
+
+public sealed class VisibilityTestUnitController : UnitController
+{
+    public bool Highlighted { get; private set; }
+
+    public override void Highlight() => Highlighted = true;
+    public override void Unhighlight() => Highlighted = false;
+}
