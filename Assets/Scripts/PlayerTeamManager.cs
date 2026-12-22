@@ -1,5 +1,7 @@
 using GameUtility;
+using Mono.Cecil;
 using UnityEngine;
+using static UnityEngine.EventSystems.EventTrigger;
 
 public class PlayerTeamManager : TeamManager
 {
@@ -57,7 +59,13 @@ public class PlayerTeamManager : TeamManager
         Instance.m_blue += eventData.blue;
         Instance.m_yellow += eventData.yellow;
 
-        EventManager.TriggerEventImmediate(EventNames.ResourceUIUpdate, eventData);
+        EventManager.TriggerEventImmediate(EventNames.ResourceUIUpdate, new Event_ResourceUpdate
+        {
+            source = null,
+            red = Instance.m_red,
+            blue = Instance.m_blue,
+            yellow = Instance.m_yellow
+        });
 
         EventManager.TriggerEventImmediate(EventNames.AfterResourceUpdate, eventData);
         EventManager.TriggerEventImmediate(EventNames.AfterResourceGain, eventData);

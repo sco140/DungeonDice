@@ -3,4 +3,5 @@
   <Project Path="DungeonDice.StatusTests.csproj" />
   <Project Path="TextMeshPro.Examples.csproj" />
   <Project Path="DungeonDice.Editor.csproj" />
+  <Project Path="DungeonDice.PlayModeTests.csproj" />
 </Solution>

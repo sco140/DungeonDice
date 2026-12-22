@@ -62,10 +62,11 @@ public class SkillMenuHandler : MonoBehaviour
             }
 
             string skillName = unitSkill.name;
-            string buttonText = button.GetComponentInChildren<TextMeshProUGUI>().text;
+            var buttonLabel = button.GetComponentInChildren<TextMeshProUGUI>();
+            string buttonText = buttonLabel.text;
 
             Debug.Log($"Setting button text to skill name: {skillName}");
-            button.GetComponentInChildren<TextMeshProUGUI>().text = skillName ?? buttonText;
+            buttonLabel.text = skillName ?? buttonText;
             button.gameObject.SetActive(true);
 
             var targetRequestData = new TargetRequestEventData(
@@ -80,12 +81,30 @@ public class SkillMenuHandler : MonoBehaviour
 
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>
-                EventManager.TriggerEvent(
-                    EventNames.RequestTarget,
-                    targetRequestData));
+            {
+                TeamManager team = GetCasterTeam(unitController);
+                if (team == null)
+                {
+                    Debug.LogError("Cannot select a skill without the caster's team.");
+                    return;
+                }
+                if (!team.CanAfford(unitSkill.ManaCost))
+                {
+                    buttonLabel.text = "Not enough mana";
+                    Debug.LogWarning($"Not enough mana to use {unitSkill.name}.");
+                    return;
+                }
+                buttonLabel.text = skillName ?? buttonText;
+                EventManager.TriggerEvent(EventNames.RequestTarget, targetRequestData);
+            });
         }
 
         m_Canvas.enabled = true;
+    }
+
+    private static TeamManager GetCasterTeam(UnitController caster)
+    {
+        return caster is EnemyUnitController ? EnemyTeamManager.Instance : PlayerTeamManager.Instance;
     }
 
     private void ExecuteSkill(
@@ -104,11 +123,15 @@ public class SkillMenuHandler : MonoBehaviour
             return;
         }
 
-        TeamManager team = caster is EnemyUnitController
-            ? EnemyTeamManager.Instance
-            : PlayerTeamManager.Instance;
-        if (team == null || !team.TrySpend(skill.ManaCost))
+        TeamManager team = GetCasterTeam(caster);
+        if (team == null)
         {
+            Debug.LogError("Cannot execute a skill without the caster's team.");
+            return;
+        }
+        if (!team.TrySpend(skill.ManaCost))
+        {
+            Debug.LogWarning($"Not enough mana to use {skill.name}.");
             return;
         }
 

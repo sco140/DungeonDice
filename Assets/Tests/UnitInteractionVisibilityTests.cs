@@ -22,6 +22,8 @@ public sealed class UnitInteractionVisibilityTests
     private Button m_leftButton;
     private Button m_rightButton;
     private UnitController m_unit;
+    private VisibilityTestSkill m_skill;
+    private Button m_skillButton;
 
     [SetUp]
     public void SetUp()
@@ -68,6 +70,10 @@ public sealed class UnitInteractionVisibilityTests
         Object.DestroyImmediate(m_menuObject);
         Object.DestroyImmediate(m_teamObject);
         Object.DestroyImmediate(m_unitObject);
+        if (m_skill != null)
+        {
+            Object.DestroyImmediate(m_skill);
+        }
         typeof(PlayerTeamManager).GetProperty("Instance").SetValue(null, null);
         typeof(SkillMenuHandler).GetField("m_Instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
         ResetOwner();
@@ -201,8 +207,71 @@ public sealed class UnitInteractionVisibilityTests
         Assert.That(targets, Is.EqualTo(new[] { m_unit }));
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
-        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+        Assert.That(m_rightButton.interactable, Is.True);
+    }
+
+    [Test]
+    public void ConfirmRestoresEndTurnBeforeCallbackAndEndTurnClickDispatches()
+    {
+        int endTurns = 0;
+        int confirms = 0;
+        EventManager.Register(EventNames.EndTurn, new GameUtility.EventHandler(() => endTurns++));
+        EventManager.Register(EventNames.Confirm, new GameUtility.EventHandler(() => confirms++));
+        m_interaction.RequestTarget(Request(true, _ =>
+        {
+            Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+            Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+            Assert.That(m_rightButton.interactable, Is.True);
+        }));
+        ClickUnit();
+        m_rightButton.onClick.Invoke();
+        m_rightButton.onClick.Invoke();
+        Assert.That(confirms, Is.EqualTo(1));
+        Assert.That(endTurns, Is.EqualTo(1));
         Assert.That(m_rightButton.interactable, Is.False);
+    }
+
+    [Test]
+    public void CallbackCanStartAnotherTargetRequestAfterConfirmation()
+    {
+        int nextCallbacks = 0;
+        m_interaction.RequestTarget(Request(true, _ =>
+        {
+            Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+            m_interaction.RequestTarget(Request(true, selected => nextCallbacks++));
+        }));
+        ClickUnit();
+        m_rightButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
+        Assert.That(m_rightButton.interactable, Is.True);
+        ClickUnit();
+        m_rightButton.onClick.Invoke();
+        Assert.That(nextCallbacks, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ConfirmWhileLockedRestoresDesiredEndTurnWithoutEnablingIt()
+    {
+        bool callbackCalled = false;
+        m_interaction.RequestTarget(Request(true, _ =>
+        {
+            callbackCalled = true;
+            Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+            Assert.That(m_rightButton.interactable, Is.False);
+        }));
+        var first = new SideButtonInputLock();
+        var second = new SideButtonInputLock();
+        first.Acquire();
+        second.Acquire();
+        EventManager.TriggerEventImmediate(EventNames.Confirm);
+        Assert.That(callbackCalled, Is.True);
+        Assert.That(m_rightButton.interactable, Is.False);
+        first.Release();
+        Assert.That(m_rightButton.interactable, Is.False);
+        second.Release();
+        Assert.That(m_rightButton.interactable, Is.True);
     }
 
     [Test]
@@ -294,6 +363,75 @@ public sealed class UnitInteractionVisibilityTests
     }
 
     [Test]
+    public void InsufficientManaKeepsSkillMenuOpenWithoutRequestOrSpending()
+    {
+        SetupSkill();
+        AddMana(1, 1, 0);
+        ClickUnit();
+        LogAssert.Expect(LogType.Warning, "Not enough mana to use Test Skill.");
+        m_skillButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.True);
+        Assert.That(m_leftObject.activeSelf, Is.True);
+        Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Not enough mana"));
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(1, 1, 0)));
+        Assert.That(m_skill.Executions, Is.Zero);
+        AddMana(1, 0, 0);
+        m_skillButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Test Skill"));
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(2, 1, 0)));
+    }
+
+    [Test]
+    public void AffordableSkillSpendsOnlyOnConfirmAndExecutesOnce()
+    {
+        SetupSkill();
+        AddMana(3, 2, 1);
+        ClickUnit();
+        m_skillButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(3, 2, 1)));
+        ClickUnit();
+        m_rightButton.onClick.Invoke();
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(1, 1, 1)));
+        Assert.That(m_skill.Executions, Is.EqualTo(1));
+        Assert.That(m_skill.LastTarget, Is.SameAs(m_unit));
+    }
+
+    [Test]
+    public void CancelingAffordableSkillDoesNotSpendManaOrExecute()
+    {
+        SetupSkill();
+        AddMana(3, 2, 1);
+        ClickUnit();
+        m_skillButton.onClick.Invoke();
+        ClickUnit();
+        m_leftButton.onClick.Invoke();
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(3, 2, 1)));
+        Assert.That(m_skill.Executions, Is.Zero);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+    }
+
+    [Test]
+    public void ManaLostBeforeConfirmationPreventsSpendingAndActivation()
+    {
+        SetupSkill();
+        AddMana(2, 1, 0);
+        ClickUnit();
+        m_skillButton.onClick.Invoke();
+        ClickUnit();
+        Assert.That(PlayerTeamManager.Instance.TrySpend(new Mana { m_red = 1 }), Is.True);
+        LogAssert.Expect(LogType.Warning, "Not enough mana to use Test Skill.");
+        m_rightButton.onClick.Invoke();
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(1, 1, 0)));
+        Assert.That(m_skill.Executions, Is.Zero);
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+    }
+
+    [Test]
     public void ReplacingAndClearingRequestsDoesNotAccumulateListeners()
     {
         int firstCallbacks = 0;
@@ -332,6 +470,26 @@ public sealed class UnitInteractionVisibilityTests
         token.Release();
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_leftButton.interactable, Is.True);
+    }
+
+    private void SetupSkill()
+    {
+        m_skill = ScriptableObject.CreateInstance<VisibilityTestSkill>();
+        m_skill.name = "Test Skill";
+        m_skill.m_maxTargetNumber = 1;
+        m_skill.m_targetScope = TargetScope.ALLY;
+        m_skill.m_targetType = TargetType.SINGLE;
+        var skillButtonObject = CreateButton("Skill");
+        skillButtonObject.transform.SetParent(m_menuObject.transform);
+        m_skillButton = skillButtonObject.GetComponent<Button>();
+        m_menu.m_SkillButton[0] = m_skillButton;
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(m_unit, new BaseSkill[] { m_skill });
+    }
+
+    private static void AddMana(int red, int blue, int yellow)
+    {
+        PlayerTeamManager.UpdateResources(new Event_ResourceUpdate { red = red, blue = blue, yellow = yellow });
     }
 
     private void ClickUnit(int unitId = 0)
@@ -378,4 +536,17 @@ public sealed class VisibilityTestUnitController : UnitController
 
     public override void Highlight() => Highlighted = true;
     public override void Unhighlight() => Highlighted = false;
+}
+
+public sealed class VisibilityTestSkill : BaseSkill
+{
+    public int Executions { get; private set; }
+    public UnitController LastTarget { get; private set; }
+    public override Mana ManaCost => new Mana { m_red = 2, m_blue = 1 };
+
+    public override void Execute(UnitController caster, UnitController target, BaseSkill sourceSkill)
+    {
+        Executions++;
+        LastTarget = target;
+    }
 }

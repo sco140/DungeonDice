@@ -172,6 +172,7 @@ public class UnitInteractionHandler : MonoBehaviour
         GameManager.SideButtons.SetVisibility(SideButton.Left, true);
         EventManager.TriggerEvent(EventNames.ConfirmBtnSetup);
         EventManager.TriggerEvent(EventNames.CancelBtnSetup);
+        SkillMenuHandler.GetInstance().HideSkillMenu();
     }
 
     public void ClearTargetRequest()
@@ -199,11 +200,12 @@ public class UnitInteractionHandler : MonoBehaviour
         {
             ClearTargetRequest();
             EventManager.TriggerEvent(EventNames.EndTurnSetup);
+            SkillMenuHandler.GetInstance().HideSkillMenu();
         }
         else
         {
-            SkillMenuHandler.GetInstance().HideSkillMenu();
             GameManager.SideButtons.SetVisibility(SideButton.Left, false);
+            SkillMenuHandler.GetInstance().HideSkillMenu();
         }
     }
 
@@ -247,6 +249,7 @@ public class UnitInteractionHandler : MonoBehaviour
         var selectedTargets = new List<UnitController>(m_lstSelectedTargets);
 
         ClearTargetRequest();
+        EventManager.TriggerEventImmediate(EventNames.EndTurnSetup);
 
         callback?.Invoke(selectedTargets);
     }

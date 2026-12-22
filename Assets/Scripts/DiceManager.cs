@@ -153,8 +153,9 @@ public class DiceManager : MonoBehaviour
         if (m_isIdle)
         {
             // Continuously apply torque to keep them rolling.
-            foreach (var diePrefab in m_spawnedDiceList)
+            for (int i = 0; i < m_activeDiceCount; i++)
             {
+                var diePrefab = m_spawnedDiceList[i];
                 var dieRigidBody = diePrefab.GetComponent<Rigidbody>();
                 if (dieRigidBody)
                 {
@@ -220,7 +221,6 @@ public class DiceManager : MonoBehaviour
             if (i < diceList.Count)
             {
                 die = diceList[i];
-                die.transform.position = currentPosition;
                 die.SetActive(true);
             }
             else
@@ -248,7 +248,11 @@ public class DiceManager : MonoBehaviour
             if (dieRigidBody)
             {
                 dieRigidBody.useGravity = false;
+                die.transform.position = currentPosition;
+                dieRigidBody.position = currentPosition;
+                dieRigidBody.linearVelocity = Vector3.zero;
                 dieRigidBody.angularVelocity = Random.insideUnitSphere * Instance.m_idleTorqueStrength;
+                dieRigidBody.WakeUp();
             }
             else
             {
@@ -263,9 +267,9 @@ public class DiceManager : MonoBehaviour
             diceList[i].SetActive(false);
         }
 
-        }
+    }
 
-        /// <summary>
+    /// <summary>
     /// Launch the dice in the specified direction.
     /// </summary>
     /// <param name="toVector">Represents the direction and magnitude of the launch</param>
@@ -427,12 +431,12 @@ public class DiceManager : MonoBehaviour
             }
         }
 
-        }
+    }
 
-        public static void ProcessDiceValue(
-        string dieName,
-        UnitController owner,
-        BaseDice.DieFace<ResourceFaceResult> result)
+    public static void ProcessDiceValue(
+    string dieName,
+    UnitController owner,
+    BaseDice.DieFace<ResourceFaceResult> result)
     {
         Debug.Log($"Resource dice result for {dieName}, owner {owner?.name}: face {result.m_diceFaceIndex}");
         Instance.m_lstRetrievedResource.Add((owner, result));

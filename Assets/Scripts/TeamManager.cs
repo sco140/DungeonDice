@@ -116,6 +116,13 @@ public class TeamManager : MonoBehaviour, IHighlightObject
         m_red -= (int)cost.m_red;
         m_blue -= (int)cost.m_blue;
         m_yellow -= (int)cost.m_yellow;
+        EventManager.TriggerEventImmediate(EventNames.ResourceUIUpdate, new Event_ResourceUpdate
+        {
+            source = null,
+            red = m_red,
+            blue = m_blue,
+            yellow = m_yellow
+        });
         return true;
     }
 }
