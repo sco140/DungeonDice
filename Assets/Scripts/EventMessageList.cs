@@ -24,6 +24,7 @@ namespace GameUtility
         public BaseSkill Skill { get; }
         public IReadOnlyList<UnitController> Targets { get; }
         public bool Cancelled { get; private set; }
+        internal bool InvalidCooldownConfiguration { get; set; }
 
         public SkillActivationEventMessage(
             UnitController caster,

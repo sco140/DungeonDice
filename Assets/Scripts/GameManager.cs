@@ -16,7 +16,7 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
     private static SideButtonInteractability s_sideButtons;
     private static EventManager s_sideButtonEventManager;
-
+    private UnitInteractionHandler m_unitInteractionHandler;
     public static SideButtonInteractability SideButtons
     {
         get
@@ -77,6 +77,7 @@ public class GameManager : MonoBehaviour
         Instance = this;
         EnsureSideButtonEvents();
         EventManager.Register(EventNames.EndTurn, new EventHandler(EndTurn));
+        m_unitInteractionHandler = GetComponent<UnitInteractionHandler>();
     }
 
     private void OnDestroy()
@@ -108,7 +109,7 @@ public class GameManager : MonoBehaviour
                     new TurnEventMessage(unit));
             }
         }
-
+        m_unitInteractionHandler.ResetInteraction();
         StartTurn();
     }
 

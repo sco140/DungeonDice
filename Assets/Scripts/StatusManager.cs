@@ -83,6 +83,12 @@ public class ArmorStatusEffect : BaseStatusEffect
             return;
         }
 
+        // Only trigger on normal damage events.
+        if (damageEventMessage.Type != DamageType.Normal)
+        {
+            return;
+        }
+
         if (damageEventMessage.GetDamageTarget() != m_target)
         {
             return;
@@ -101,15 +107,14 @@ public class ArmorStatusEffect : BaseStatusEffect
     }
     protected override void RegisterEffect()
     {
-        // Implementation for registering armor effect
         EventManager.Register(EventNames.BeforeDamageTaken,
-            new GameUtility.EventHandler<EventMessage>(TriggerEffect));
+            new GameUtility.EventHandler<DamageEventMessage>(TriggerEffect));
     }
 
     public override void RemoveEffect()
     {
         base.RemoveEffect();
-        EventManager.Unregister<EventMessage>(
+        EventManager.Unregister<DamageEventMessage>(
             EventNames.BeforeDamageTaken,
             TriggerEffect);
 
@@ -252,6 +257,17 @@ public class StatusManager : MonoBehaviour
         return false;
     }
 
+    public int GetSkillStackCount(UnitController target, StatusTypes effect, BaseSkill skill)
+    {
+        if (target == null || skill == null ||
+            (effect != StatusTypes.Cooldown && effect != StatusTypes.Usage_Cooldown))
+        {
+            return 0;
+        }
+
+        return GetSkillEffect(target, effect, skill)?.StackCount ?? 0;
+    }
+
     public bool CanActivateSkill(UnitController caster, BaseSkill skill)
     {
         if (caster == null || skill == null)
@@ -259,7 +275,7 @@ public class StatusManager : MonoBehaviour
             return false;
         }
 
-        if (GetSkillEffect(caster, StatusTypes.Cooldown, skill) != null)
+        if (GetSkillStackCount(caster, StatusTypes.Cooldown, skill) > 0)
         {
             return false;
         }

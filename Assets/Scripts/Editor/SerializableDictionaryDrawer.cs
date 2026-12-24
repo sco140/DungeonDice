@@ -7,8 +7,16 @@ public class SerializableDictionaryDrawer : PropertyDrawer
 {
     private const float ButtonWidth = 25f;
 
+    private bool IsSkillData => fieldInfo != null && fieldInfo.DeclaringType == typeof(BaseSkill) &&
+        fieldInfo.Name == nameof(BaseSkill.m_skillData);
+
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
     {
+        if (IsSkillData)
+        {
+            return SkillDataDictionaryEditor.GetHeight(property);
+        }
+
         if (!property.isExpanded)
         {
             return EditorGUIUtility.singleLineHeight;
@@ -21,6 +29,12 @@ public class SerializableDictionaryDrawer : PropertyDrawer
 
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
+        if (IsSkillData)
+        {
+            SkillDataDictionaryEditor.Draw(position, property, label);
+            return;
+        }
+
         SerializedProperty keys = property.FindPropertyRelative("keys");
         SerializedProperty values = property.FindPropertyRelative("values");
 

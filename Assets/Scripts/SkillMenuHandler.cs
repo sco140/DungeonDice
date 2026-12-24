@@ -11,6 +11,7 @@ public class SkillMenuHandler : MonoBehaviour
     public Button[] m_SkillButton = new Button[4];
     static SkillMenuHandler m_Instance;
     Canvas m_Canvas;
+    UnitController m_displayedUnit;
     public void Awake()
     {
         if (m_Instance != null && m_Instance != this)
@@ -21,6 +22,7 @@ public class SkillMenuHandler : MonoBehaviour
         }
 
         m_Instance = this;
+        EventManager.Register(EventNames.AfterTurnStart, new GameUtility.EventHandler<TurnEventMessage>(OnTurnStarted));
 
         m_Canvas = GetComponent<Canvas>();
         if (m_Canvas == null)
@@ -29,6 +31,23 @@ public class SkillMenuHandler : MonoBehaviour
             gameObject.SetActive(false);
         }
     }
+    private void OnDestroy()
+    {
+        if (m_Instance == this)
+        {
+            EventManager.Unregister<TurnEventMessage>(EventNames.AfterTurnStart, OnTurnStarted);
+            m_Instance = null;
+        }
+    }
+
+    private void OnTurnStarted(TurnEventMessage message)
+    {
+        if (message != null && message.Unit == m_displayedUnit)
+        {
+            RefreshVisibleCooldownButtons();
+        }
+    }
+
     public static SkillMenuHandler GetInstance()
     {
         return m_Instance;
@@ -45,6 +64,7 @@ public class SkillMenuHandler : MonoBehaviour
             return;
         }
 
+        m_displayedUnit = unitController;
         foreach (var button in m_SkillButton)
         {
             if (button == null)
@@ -66,8 +86,8 @@ public class SkillMenuHandler : MonoBehaviour
             string buttonText = buttonLabel.text;
 
             Debug.Log($"Setting button text to skill name: {skillName}");
-            buttonLabel.text = skillName ?? buttonText;
             button.gameObject.SetActive(true);
+            UpdateCooldownButton(button, unitSkill, unitController);
 
             var targetRequestData = new TargetRequestEventData(
                 maxTargetNumber: unitSkill.m_maxTargetNumber,
@@ -82,6 +102,13 @@ public class SkillMenuHandler : MonoBehaviour
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>
             {
+                if (StatusManager.Instance != null &&
+                    StatusManager.Instance.GetSkillStackCount(unitController, StatusTypes.Cooldown, unitSkill) > 0)
+                {
+                    UpdateCooldownButton(button, unitSkill, unitController);
+                    return;
+                }
+
                 TeamManager team = GetCasterTeam(unitController);
                 if (team == null)
                 {
@@ -102,6 +129,34 @@ public class SkillMenuHandler : MonoBehaviour
         m_Canvas.enabled = true;
     }
 
+    private static void UpdateCooldownButton(Button button, BaseSkill skill, UnitController unit)
+    {
+        int turns = StatusManager.Instance != null
+            ? StatusManager.Instance.GetSkillStackCount(unit, StatusTypes.Cooldown, skill)
+            : 0;
+        button.interactable = turns == 0;
+        button.GetComponentInChildren<TextMeshProUGUI>().text = turns > 0
+            ? $"{skill.name} (Cooldown: {turns})"
+            : skill.name;
+    }
+
+    private void RefreshVisibleCooldownButtons()
+    {
+        if (!m_Canvas.enabled || m_displayedUnit == null || m_displayedUnit.LstSkills == null)
+        {
+            return;
+        }
+
+        var skills = m_displayedUnit.LstSkills;
+        for (int i = 0; i < m_SkillButton.Length && i < skills.Length; i++)
+        {
+            if (m_SkillButton[i] != null && skills[i] != null)
+            {
+                UpdateCooldownButton(m_SkillButton[i], skills[i], m_displayedUnit);
+            }
+        }
+    }
+
     private static TeamManager GetCasterTeam(UnitController caster)
     {
         return caster is EnemyUnitController ? EnemyTeamManager.Instance : PlayerTeamManager.Instance;
@@ -120,6 +175,7 @@ public class SkillMenuHandler : MonoBehaviour
         if (StatusManager.Instance != null &&
             !StatusManager.Instance.CanActivateSkill(caster, skill))
         {
+            RefreshVisibleCooldownButtons();
             return;
         }
 
@@ -142,15 +198,20 @@ public class SkillMenuHandler : MonoBehaviour
             return;
         }
 
-        foreach (var target in targets)
+        using (var scope = new SkillExecutionScope())
         {
-            if (target != null)
+            foreach (var target in targets)
             {
-                skill.Execute(caster, target, skill);
+                if (target != null)
+                {
+                    skill.Execute(caster, target, skill);
+                }
             }
+            activation.InvalidCooldownConfiguration = scope.HasInvalidCooldown(caster, skill);
         }
 
         EventManager.TriggerEventImmediate(EventNames.AfterSkillActivate, activation);
+        RefreshVisibleCooldownButtons();
     }
 
     public void HideSkillMenu()

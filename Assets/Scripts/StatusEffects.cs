@@ -231,7 +231,7 @@ public sealed class UsageCooldownStatusEffect : BaseStatusEffect
 
     private void OnSkillActivate(SkillActivationEventMessage eventMessage)
     {
-        if (eventMessage == null ||
+        if (eventMessage == null || eventMessage.InvalidCooldownConfiguration ||
             eventMessage.Caster != m_target ||
             eventMessage.Skill != m_skill)
         {
@@ -456,7 +456,7 @@ public sealed class PoisonStatusEffect : BaseStatusEffect
             m_target.TakeDamage(m_stackCount, DamageType.Poison, m_target);
         }
 
-        m_stackCount -= m_stackCount / 2;
+        m_stackCount -= Mathf.Max(1, m_stackCount / 2);
         if (m_stackCount == 0)
         {
             RemoveEffect();

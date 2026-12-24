@@ -113,6 +113,88 @@ public sealed class StatusManagerTests
     }
 
     [Test]
+    public void ArmorAbsorbsDamageForItsOwnerAndUnsubscribesWhenDepleted()
+    {
+        var owner = CreateUnit("ArmorOwner", 20);
+        var other = CreateUnit("OtherUnit", 20);
+        m_statusManager.ApplyStatusEffect(owner, StatusTypes.Armor, 5);
+
+        other.TakeDamage(2);
+        Assert.That(other.Health, Is.EqualTo(18));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.EqualTo(5));
+        owner.TakeDamage(3);
+        Assert.That(owner.Health, Is.EqualTo(20));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.EqualTo(2));
+        owner.TakeDamage(4);
+        Assert.That(owner.Health, Is.EqualTo(18));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.Zero);
+        owner.TakeDamage(1);
+        Assert.That(owner.Health, Is.EqualTo(17));
+
+        var events = (Dictionary<string, List<EventHandlerBase>>)typeof(EventManager)
+            .GetField("m_dEventDictionary", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(EventManager.Instance);
+        Assert.That(events[EventNames.BeforeDamageTaken], Is.Empty);
+    }
+
+    [Test]
+    public void ArmorExactAbsorptionExpiresAndDoesNotAffectFutureDamage()
+    {
+        var unit = CreateUnit("ExactArmor", 10);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Armor, 2);
+        unit.TakeDamage(2);
+        Assert.That(unit.Health, Is.EqualTo(10));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Armor), Is.Zero);
+        unit.TakeDamage(3);
+        Assert.That(unit.Health, Is.EqualTo(7));
+    }
+
+    [TestCase(DamageType.Burn)]
+    [TestCase(DamageType.Bleeding)]
+    [TestCase(DamageType.Poison)]
+    public void ArmorOnlyAbsorbsNormalDamageToItsOwner(DamageType damageType)
+    {
+        var owner = CreateUnit("ArmorOwner", 20);
+        var other = CreateUnit("OtherUnit", 20);
+        m_statusManager.ApplyStatusEffect(owner, StatusTypes.Armor, 5);
+
+        owner.TakeDamage(3, damageType, other);
+        Assert.That(owner.Health, Is.EqualTo(17));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.EqualTo(5));
+
+        other.TakeDamage(2, DamageType.Normal, owner);
+        Assert.That(other.Health, Is.EqualTo(18));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.EqualTo(5));
+
+        owner.TakeDamage(2, DamageType.Normal, other);
+        Assert.That(owner.Health, Is.EqualTo(17));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.EqualTo(3));
+
+        owner.TakeDamage(4, DamageType.Normal, other);
+        Assert.That(owner.Health, Is.EqualTo(16));
+        Assert.That(m_statusManager.GetStackCount(owner, StatusTypes.Armor), Is.Zero);
+    }
+
+    [TestCase(1, 0)]
+    [TestCase(2, 1)]
+    [TestCase(4, 2)]
+    [TestCase(5, 3)]
+    public void PoisonDealsDamageAndDecaysAtTurnEnd(int initialStacks, int remainingStacks)
+    {
+        var unit = CreateUnit("Poisoned", 30);
+        m_statusManager.ApplyStatusEffect(unit, StatusTypes.Poison, initialStacks);
+        EventManager.TriggerEventImmediate(EventNames.BeforeTurnEnd, new TurnEventMessage(unit));
+        Assert.That(unit.Health, Is.EqualTo(30 - initialStacks));
+        Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Poison), Is.EqualTo(remainingStacks));
+        if (initialStacks == 1)
+        {
+            EventManager.TriggerEventImmediate(EventNames.BeforeTurnEnd, new TurnEventMessage(unit));
+            Assert.That(unit.Health, Is.EqualTo(29));
+            Assert.That(m_statusManager.GetStackCount(unit, StatusTypes.Poison), Is.Zero);
+        }
+    }
+
+    [Test]
     public void BleedingTriggersAtTurnStartAndRemovesStacks()
     {
         var unit = CreateUnit("BleedingUnit", 10);

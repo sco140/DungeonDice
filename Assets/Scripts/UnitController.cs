@@ -25,6 +25,8 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     private GameObject m_visualRoot;
     [SerializeField]
     protected Outline m_outline;
+    [SerializeField]
+    protected UnitHudHandler m_unitHudHandler;
     protected BaseSkill[] m_lstSkills;
     protected int m_health;
 
@@ -38,20 +40,23 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
 
     private void Awake()
     {
-        if (m_outline == null)
+        if (!m_outline)
         {
             Debug.LogError($"Unit {name} has no Outline component assigned.");
         }
 
-        if (m_baseCharacter == null)
+        if (!m_baseCharacter)
         {
             Debug.LogError($"Unit {name} has no BaseCharacters asset assigned.");
             m_health = 1;
-            return;
+        }
+        else
+        {
+            m_health = (int)m_baseCharacter.m_nHealth;
+            m_lstSkills = m_baseCharacter.m_lstSkills;
         }
 
-        m_health = (int)m_baseCharacter.m_nHealth;
-        m_lstSkills = m_baseCharacter.m_lstSkills;
+        UpdateHealthBar();
     }
     void Start()
     {
@@ -74,9 +79,9 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
 
         damage = Mathf.Max(0, damageEvent.GetDamageValue());
         m_health = Mathf.Max(0, m_health - damage);
+        UpdateHealthBar();
 
-        Debug.Log(
-            $"<color=purple>Unit {name} took {damage} damage.</color>");
+        Debug.Log($"<color=purple>Unit {name} took {damage} damage.</color>");
 
 
         EventManager.TriggerEventImmediate(EventNames.AfterDamageTaken, damageEvent);
@@ -85,6 +90,19 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
         {
             HandleDefeated();
         }
+    }
+
+    private void UpdateHealthBar()
+    {
+        if (m_unitHudHandler == null)
+        {
+            Debug.LogWarning($"Unit {name} has no UnitHudHandler assigned. " +
+                $"\n Visual Health bar will not be updated.");
+            return;
+        }
+
+        int maxHealth = m_baseCharacter != null ? (int)m_baseCharacter.m_nHealth : 1;
+        m_unitHudHandler.UpdateHealthBar(m_health, maxHealth);
     }
 
     protected virtual void HandleDefeated()

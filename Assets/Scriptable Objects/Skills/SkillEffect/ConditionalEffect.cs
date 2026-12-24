@@ -110,18 +110,27 @@ public class ConditionalEffect : BaseSkillEffect
         UnitController target,
         Dictionary<string, int> skillData)
     {
+        Execute(caster, target, skillData, null);
+    }
+
+    public override void Execute(
+        UnitController caster,
+        UnitController target,
+        Dictionary<string, int> skillData,
+        BaseSkill sourceSkill)
+    {
         if (m_conditionMet)
         {
             foreach (var effect in m_conditionMetEffect)
             {
-                effect.Execute(caster, target, skillData);
+                effect.Execute(caster, target, skillData, sourceSkill);
             }
         }
         else
         {
             foreach (var effect in m_baseEffect)
             {
-                effect.Execute(caster, target, skillData);
+                effect.Execute(caster, target, skillData, sourceSkill);
             }
         }
     }

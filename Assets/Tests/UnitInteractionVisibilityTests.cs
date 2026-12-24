@@ -24,6 +24,8 @@ public sealed class UnitInteractionVisibilityTests
     private UnitController m_unit;
     private VisibilityTestSkill m_skill;
     private Button m_skillButton;
+    private BaseCharacters m_character;
+    private ResourceDice m_die;
 
     [SetUp]
     public void SetUp()
@@ -64,7 +66,10 @@ public sealed class UnitInteractionVisibilityTests
     public void TearDown()
     {
         m_interaction.OnDestroy();
+        Invoke(m_interactionObject.GetComponent<GameManager>(), "OnDestroy");
         Object.DestroyImmediate(m_interactionObject);
+        Object.DestroyImmediate(m_character);
+        Object.DestroyImmediate(m_die);
         Object.DestroyImmediate(m_leftObject);
         Object.DestroyImmediate(m_rightObject);
         Object.DestroyImmediate(m_menuObject);
@@ -401,6 +406,69 @@ public sealed class UnitInteractionVisibilityTests
     }
 
     [Test]
+    public void ConfirmedCooldownSkillKeepsMenuHiddenUntilReopened()
+    {
+        var statusObject = new GameObject("StatusManager");
+        var status = statusObject.AddComponent<StatusManager>();
+        status.Initialize();
+        var skill = ScriptableObject.CreateInstance<Activate>();
+        var effect = ScriptableObject.CreateInstance<ApplyStatus>();
+        try
+        {
+            SetupSkill();
+            skill.name = "Cooldown Skill";
+            skill.m_maxTargetNumber = 1;
+            skill.m_targetScope = TargetScope.ALLY;
+            skill.m_skillData = new SerializableDictionary<string, int> { { SkillDataNameList.Cooldown, 2 } };
+            skill.m_skillEffectList = new List<BaseSkillEffect> { effect };
+            typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(m_unit, new BaseSkill[] { skill });
+            ClickUnit();
+            m_skillButton.onClick.Invoke();
+            Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+            ClickUnit();
+            m_rightButton.onClick.Invoke();
+            Assert.That(status.GetSkillStackCount(m_unit, StatusTypes.Cooldown, skill), Is.EqualTo(2));
+            Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+            ClickUnit();
+            Assert.That(m_skillButton.interactable, Is.False);
+            Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Cooldown Skill (Cooldown: 2)"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(statusObject);
+            Object.DestroyImmediate(skill);
+            Object.DestroyImmediate(effect);
+        }
+    }
+
+    [Test]
+    public void CooldownAppliedDuringTargetingBlocksConfirmationWithoutSpendingMana()
+    {
+        var statusObject = new GameObject("StatusManager");
+        var status = statusObject.AddComponent<StatusManager>();
+        status.Initialize();
+        try
+        {
+            SetupSkill();
+            AddMana(3, 2, 1);
+            ClickUnit();
+            m_skillButton.onClick.Invoke();
+            ClickUnit();
+            status.ApplyStatusEffect(m_unit, StatusTypes.Cooldown, 1, m_skill);
+            m_rightButton.onClick.Invoke();
+            Assert.That(m_skill.Executions, Is.Zero);
+            Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(3, 2, 1)));
+            Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+            Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        }
+        finally
+        {
+            Object.DestroyImmediate(statusObject);
+        }
+    }
+
+    [Test]
     public void CancelingAffordableSkillDoesNotSpendManaOrExecute()
     {
         SetupSkill();
@@ -470,6 +538,92 @@ public sealed class UnitInteractionVisibilityTests
         token.Release();
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_leftButton.interactable, Is.True);
+    }
+
+    [Test]
+    public void EndTurnWithSkillMenuOpenClosesItAndStartsNextTurnNormally()
+    {
+        var rollRequests = SetupTurns();
+        SetupSkill();
+        EventManager.TriggerEventImmediate(EventNames.EndTurnSetup);
+        ClickUnit();
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.True);
+        Assert.That(m_leftObject.activeSelf, Is.True);
+
+        m_rightButton.onClick.Invoke();
+
+        AssertNextTurnStartedNormally(rollRequests);
+    }
+
+    [Test]
+    public void EndTurnDuringTargetSelectionDiscardsRequestAndStartsNextTurnNormally()
+    {
+        var rollRequests = SetupTurns();
+        SetupSkill();
+        int callbacks = 0;
+        m_interaction.RequestTarget(Request(false, _ => callbacks++));
+        ClickUnit();
+        Assert.That(SelectedTargets(), Is.Not.Empty);
+
+        EventManager.TriggerEventImmediate(EventNames.EndTurn);
+
+        Assert.That(SelectedTargets(), Is.Empty);
+        Assert.That(((VisibilityTestUnitController)m_unit).Highlighted, Is.False);
+        EventManager.TriggerEventImmediate(EventNames.Confirm);
+        Assert.That(callbacks, Is.Zero);
+        AssertNextTurnStartedNormally(rollRequests);
+    }
+
+    [Test]
+    public void EndTurnDuringTargetSelectionRespectsSideButtonLock()
+    {
+        SetupTurns();
+        m_interaction.RequestTarget(Request(false, _ => Assert.Fail("Discarded request completed.")));
+        var token = new SideButtonInputLock();
+        token.Acquire();
+
+        EventManager.TriggerEventImmediate(EventNames.EndTurn);
+
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+        Assert.That(m_rightButton.interactable, Is.False);
+        token.Release();
+        Assert.That(m_rightButton.interactable, Is.True);
+    }
+
+    private List<DiceRollRequest> SetupTurns()
+    {
+        Invoke(m_interactionObject.GetComponent<GameManager>(), "Awake");
+        m_character = ScriptableObject.CreateInstance<BaseCharacters>();
+        m_die = ScriptableObject.CreateInstance<ResourceDice>();
+        m_character.m_lstDiceValues.Add(m_die);
+        typeof(UnitController).GetField("m_baseCharacter", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(m_unit, m_character);
+        var rollRequests = new List<DiceRollRequest>();
+        EventManager.Register(EventNames.EnableDiceLaunch,
+            new GameUtility.EventHandler<DiceRollRequest>(rollRequests.Add));
+        return rollRequests;
+    }
+
+    private void AssertNextTurnStartedNormally(List<DiceRollRequest> rollRequests)
+    {
+        Assert.That(rollRequests, Has.Count.EqualTo(1));
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+        Assert.That(m_leftObject.activeSelf, Is.False);
+        Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("End Turn"));
+        Assert.That(m_rightButton.interactable, Is.True);
+
+        ClickUnit();
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.True);
+        Assert.That(m_leftObject.activeSelf, Is.True);
+    }
+
+    private List<UnitController> SelectedTargets()
+    {
+        return (List<UnitController>)typeof(UnitInteractionHandler)
+            .GetField("m_lstSelectedTargets", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(m_interaction);
     }
 
     private void SetupSkill()

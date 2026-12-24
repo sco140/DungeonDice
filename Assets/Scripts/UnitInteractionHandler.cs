@@ -177,6 +177,18 @@ public class UnitInteractionHandler : MonoBehaviour
 
     public void ClearTargetRequest()
     {
+        ClearTargetState();
+        HideCancelButton();
+    }
+
+    public void ResetInteraction()
+    {
+        ClearTargetRequest();
+        SkillMenuHandler.GetInstance().HideSkillMenu();
+    }
+
+    private void ClearTargetState()
+    {
         // Clear request for the next one.
         m_currentTargetRequest = null;
         // unhighlight them all.
@@ -190,22 +202,20 @@ public class UnitInteractionHandler : MonoBehaviour
 
         // Clear any previously selected targets
         m_lstSelectedTargets.Clear();
+    }
 
+    private void HideCancelButton()
+    {
         GameManager.SideButtons.SetVisibility(SideButton.Left, false);
     }
 
     private void CancelInteraction()
     {
-        if (InteractionMode == InteractionMode.SELECT_TARGET)
+        bool wasSelectingTarget = InteractionMode == InteractionMode.SELECT_TARGET;
+        ResetInteraction();
+        if (wasSelectingTarget)
         {
-            ClearTargetRequest();
             EventManager.TriggerEvent(EventNames.EndTurnSetup);
-            SkillMenuHandler.GetInstance().HideSkillMenu();
-        }
-        else
-        {
-            GameManager.SideButtons.SetVisibility(SideButton.Left, false);
-            SkillMenuHandler.GetInstance().HideSkillMenu();
         }
     }
 

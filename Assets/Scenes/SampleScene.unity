@@ -3285,10 +3285,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 320814924}
     m_Modifications:
-    - target: {fileID: 578105183036172215, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
-      propertyPath: m_baseCharacter
+    - target: {fileID: 2174847367663526768, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
+      propertyPath: m_Camera
       value: 
-      objectReference: {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
+      objectReference: {fileID: 330585545}
     - target: {fileID: 2654630870301773623, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
       propertyPath: m_LocalPosition.x
       value: -6
@@ -3329,10 +3329,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 6613612633133589859, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
-      propertyPath: m_baseCharacter
+    - target: {fileID: 6078835207034024376, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
+      propertyPath: m_Camera
       value: 
-      objectReference: {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
+      objectReference: {fileID: 330585545}
+    - target: {fileID: 6590429979405860470, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
+      propertyPath: m_Camera
+      value: 
+      objectReference: {fileID: 330585545}
     - target: {fileID: 7739999938890483179, guid: 09df1033b6b5d644992c61190383a7a3, type: 3}
       propertyPath: m_Name
       value: PlayerTeam
@@ -3350,22 +3354,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 320814924}
     m_Modifications:
-    - target: {fileID: 1407532028481533228, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2
-      objectReference: {fileID: 0}
+    - target: {fileID: 941714754329228875, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
+      propertyPath: m_Camera
+      value: 
+      objectReference: {fileID: 330585545}
     - target: {fileID: 1623766308070139106, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
       propertyPath: m_Name
       value: EnemyTeam
       objectReference: {fileID: 0}
-    - target: {fileID: 2367146461986711314, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 3723692974658875531, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2
-      objectReference: {fileID: 0}
+    - target: {fileID: 8635634565992010085, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
+      propertyPath: m_Camera
+      value: 
+      objectReference: {fileID: 330585545}
+    - target: {fileID: 8921323985237480660, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
+      propertyPath: m_Camera
+      value: 
+      objectReference: {fileID: 330585545}
     - target: {fileID: 8982155535348426225, guid: a73cef4a4f30e2f429501b8b88bb3abd, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5
