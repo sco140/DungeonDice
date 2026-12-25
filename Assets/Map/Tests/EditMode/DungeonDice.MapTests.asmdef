@@ -1,0 +1,27 @@
+{
+	"name": "DungeonDice.MapTests",
+	"rootNamespace": "",
+	"references": [
+		"DungeonDice.Runtime",
+		"Unity.ugui",
+		"Unity.TextMeshPro"
+	],
+	"includePlatforms": [
+		"Editor"
+	],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": true,
+	"precompiledReferences": [
+		"nunit.framework.dll"
+	],
+	"optionalUnityReferences": [
+		"TestAssemblies"
+	],
+	"defineConstraints": [
+		"UNITY_INCLUDE_TESTS"
+	],
+	"autoReferenced": true,
+	"versionDefines": [],
+	"noEngineReferences": false
+}
