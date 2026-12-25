@@ -8,6 +8,8 @@ namespace DungeonDice.Map
     /// <summary>The screens of a run. <see cref="MapRunController"/> shows one at a time.</summary>
     public enum MapPhase
     {
+        /// <summary>Choose the party. Skipped when the controller has no roster.</summary>
+        CharacterSelect,
         TraversalPick,
         Map,
         Combat,

@@ -62,6 +62,33 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     {
         Unhighlight();
     }
+
+    /// <summary>
+    /// Swap in a different character at runtime, e.g. the one picked on the select screen.
+    /// Call it before the first turn starts. Leave health empty to start at full.
+    /// </summary>
+    public void SetCharacter(BaseCharacters character, int? health = null)
+    {
+        if (character == null)
+        {
+            Debug.LogError($"Unit {name} was given a null character.");
+            return;
+        }
+
+        m_baseCharacter = character;
+        m_lstSkills = character.m_lstSkills;
+        m_health = Mathf.Clamp(health ?? (int)character.m_nHealth, 0, (int)character.m_nHealth);
+        UpdateHealthBar();
+
+        if (IsDefeated)
+        {
+            HandleDefeated();
+        }
+        else if (m_visualRoot != null)
+        {
+            m_visualRoot.SetActive(true);
+        }
+    }
     public void TakeDamage(int damage)
     {
         TakeDamage(damage, DamageType.Normal, null);

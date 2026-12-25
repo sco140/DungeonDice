@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DungeonDice.Characters;
 using GameUtility;
 using UnityEngine;
 
@@ -27,12 +28,21 @@ namespace DungeonDice.Map
         [SerializeField] private int m_seedOverride = 0;
         [SerializeField] private MapIcons m_icons;
 
+        [Header("Character select")]
+        [Tooltip("Cards on the select screen, in order. Empty = skip the screen and run the map without a party.")]
+        [SerializeField] private List<CharacterCard> m_roster = new();
+        [Min(1)] [SerializeField] private int m_partySize = 3;
+        [SerializeField] private bool m_allowDuplicateCharacters = true;
+
         private readonly Dictionary<MapPhase, GameObject> m_screens = new();
 
         public MapRunState State { get; } = new();
         public MapPhase Phase => State.Phase;
         public IReadOnlyList<TraversalDice> StartingDice => m_startingDice;
         public MapIcons Icons => m_icons;
+        public IReadOnlyList<CharacterCard> Roster => m_roster;
+        public int PartySize => m_partySize;
+        public bool AllowDuplicateCharacters => m_allowDuplicateCharacters;
         public float RestHealFraction => m_restHealFraction;
         /// <summary>True while a listener that accepted the combat request is playing the fight.</summary>
         public bool CombatHandedOff { get; private set; }
@@ -45,6 +55,7 @@ namespace DungeonDice.Map
                 return;
             }
             Instance = this;
+            AddScreen<CharacterSelectScreen>(MapPhase.CharacterSelect);
             AddScreen<TraversalPickScreen>(MapPhase.TraversalPick);
             AddScreen<MapScreen>(MapPhase.Map);
             AddScreen<CombatStandInScreen>(MapPhase.Combat);
@@ -54,7 +65,7 @@ namespace DungeonDice.Map
 
         private void Start()
         {
-            StartRun(null);
+            RestartRun();
         }
 
         private void OnDestroy()
@@ -97,7 +108,17 @@ namespace DungeonDice.Map
         public void SetParty(IMapParty party) => State.Party = party;
 
         /// <summary>Throw the current run away and start again.</summary>
-        public void RestartRun() => StartRun(null);
+        public void RestartRun()
+        {
+            if (m_roster.Count == 0)
+            {
+                StartRun(null);
+                return;
+            }
+            CombatHandedOff = false;
+            State.Clear();
+            SetPhase(MapPhase.CharacterSelect); // the screen calls StartRun with the chosen party
+        }
 
         /// <summary>Called by the dice pick screen; enters the act at its start node.</summary>
         public void ConfirmTraversalDice(IReadOnlyList<TraversalDice> dice)
