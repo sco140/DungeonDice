@@ -57,8 +57,8 @@ public sealed class UnitInteractionVisibilityTests
 
         m_interactionObject = new GameObject("Interaction");
         m_interaction = m_interactionObject.AddComponent<UnitInteractionHandler>();
-        var gameManager = m_interactionObject.AddComponent<GameManager>();
-        typeof(GameManager).GetProperty("Instance").SetValue(null, gameManager);
+        var gameManager = m_interactionObject.AddComponent<CombatManager>();
+        typeof(CombatManager).GetProperty("Instance").SetValue(null, gameManager);
         Invoke(m_interaction, "Start");
     }
 
@@ -66,7 +66,7 @@ public sealed class UnitInteractionVisibilityTests
     public void TearDown()
     {
         m_interaction.OnDestroy();
-        Invoke(m_interactionObject.GetComponent<GameManager>(), "OnDestroy");
+        Invoke(m_interactionObject.GetComponent<CombatManager>(), "OnDestroy");
         Object.DestroyImmediate(m_interactionObject);
         Object.DestroyImmediate(m_character);
         Object.DestroyImmediate(m_die);
@@ -526,7 +526,7 @@ public sealed class UnitInteractionVisibilityTests
         EventManager.TriggerEventImmediate(EventNames.CancelBtnSetup);
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_leftObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Cancel"));
-        GameManager.SideButtons.SetVisibility(SideButton.Right, false);
+        CombatManager.SideButtons.SetVisibility(SideButton.Right, false);
         EventManager.TriggerEventImmediate(EventNames.ConfirmBtnSetup);
         Assert.That(m_rightObject.activeSelf, Is.False);
         Assert.That(m_rightObject.GetComponentInChildren<TextMeshProUGUI>(true).text, Is.EqualTo("Confirm"));
@@ -593,7 +593,7 @@ public sealed class UnitInteractionVisibilityTests
 
     private List<DiceRollRequest> SetupTurns()
     {
-        Invoke(m_interactionObject.GetComponent<GameManager>(), "Awake");
+        Invoke(m_interactionObject.GetComponent<CombatManager>(), "Awake");
         m_character = ScriptableObject.CreateInstance<BaseCharacters>();
         m_die = ScriptableObject.CreateInstance<ResourceDice>();
         m_character.m_lstDiceValues.Add(m_die);
@@ -675,7 +675,7 @@ public sealed class UnitInteractionVisibilityTests
 
     private static void ResetOwner()
     {
-        typeof(GameManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        typeof(CombatManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     }
 
     private static void Invoke(object target, string name, params object[] arguments)

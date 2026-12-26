@@ -11,24 +11,24 @@ public enum SideButton
 
 /// <summary>
 /// Use a distinct token per lock owner. Acquire and Release dispatch the corresponding
-/// events after ensuring their GameManager-owned listener exists. Acquisition is idempotent.
+/// events after ensuring their CombatManager-owned listener exists. Acquisition is idempotent.
 /// </summary>
 public sealed class SideButtonInputLock
 {
     public SideButtonInputLock()
     {
-        GameManager.EnsureSideButtonEvents();
+        CombatManager.EnsureSideButtonEvents();
     }
 
     public void Acquire()
     {
-        GameManager.EnsureSideButtonEvents();
+        CombatManager.EnsureSideButtonEvents();
         EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, this);
     }
 
     public void Release()
     {
-        GameManager.EnsureSideButtonEvents();
+        CombatManager.EnsureSideButtonEvents();
         EventManager.TriggerEventImmediate(EventNames.ReleaseSideButtonLock, this);
     }
 }

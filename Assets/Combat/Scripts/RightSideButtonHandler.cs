@@ -19,7 +19,7 @@ public class RightSideButtonHandler : MonoBehaviour
             }
         }
 
-        GameManager.SideButtons.Attach(SideButton.Right, m_button);
+        CombatManager.SideButtons.Attach(SideButton.Right, m_button);
         EventManager.Register(EventNames.EndTurnSetup, new EventHandler(EndTurnSetup));
 
         EventManager.Register(EventNames.ConfirmBtnSetup, new EventHandler(ConfirmBtnSetup));
@@ -28,7 +28,7 @@ public class RightSideButtonHandler : MonoBehaviour
     }
     void OnDestroy()
     {
-        GameManager.DetachSideButton(SideButton.Right, m_button);
+        CombatManager.DetachSideButton(SideButton.Right, m_button);
         EventManager.Unregister(EventNames.EndTurnSetup, EndTurnSetup);
         EventManager.Unregister(EventNames.ConfirmBtnSetup, ConfirmBtnSetup);
         EventManager.Unregister<bool>(EventNames.ToggleRightSideBtn, SetButtonInteractable);
@@ -56,7 +56,7 @@ public class RightSideButtonHandler : MonoBehaviour
             Debug.LogError("RightSideButtonHandler: Button component is missing.");
             return;
         }
-        GameManager.SideButtons.SetDesired(SideButton.Right, isInteractable);
+        CombatManager.SideButtons.SetDesired(SideButton.Right, isInteractable);
     }
     public void EndTurnSetup()
     {

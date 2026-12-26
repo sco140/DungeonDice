@@ -92,7 +92,7 @@ public class UnitInteractionHandler : MonoBehaviour
             RequestTarget);
         EventManager.Unregister(EventNames.CancelClicked, CancelInteraction);
         EventManager.Unregister(EventNames.Confirm, RequestComplete);
-        GameManager.HideSideButtonIfInitialized(SideButton.Left);
+        CombatManager.HideSideButtonIfInitialized(SideButton.Left);
     }
 
     public InteractionMode InteractionMode { get; private set; } = InteractionMode.DEFAULT;
@@ -105,7 +105,7 @@ public class UnitInteractionHandler : MonoBehaviour
             return;
         }
 
-        if (!GameManager.Instance.TryGetUnit(
+        if (!CombatManager.Instance.TryGetUnit(
             eventData.unitType,
             eventData.unitId,
             out UnitController unit))
@@ -169,7 +169,7 @@ public class UnitInteractionHandler : MonoBehaviour
             target.Highlight();
         });
 
-        GameManager.SideButtons.SetVisibility(SideButton.Left, true);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, true);
         EventManager.TriggerEvent(EventNames.ConfirmBtnSetup);
         EventManager.TriggerEvent(EventNames.CancelBtnSetup);
         SkillMenuHandler.GetInstance().HideSkillMenu();
@@ -206,7 +206,7 @@ public class UnitInteractionHandler : MonoBehaviour
 
     private void HideCancelButton()
     {
-        GameManager.SideButtons.SetVisibility(SideButton.Left, false);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, false);
     }
 
     private void CancelInteraction()
@@ -223,7 +223,7 @@ public class UnitInteractionHandler : MonoBehaviour
     {
         SkillMenuHandler.GetInstance().MoveToUnit(unit);
         bool menuOpened = unit.LstSkills != null;
-        GameManager.SideButtons.SetVisibility(SideButton.Left, menuOpened);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, menuOpened);
         if (menuOpened)
         {
             EventManager.TriggerEvent(EventNames.CancelBtnSetup);

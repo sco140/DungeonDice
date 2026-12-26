@@ -11,9 +11,9 @@ public enum UnitType
 [RequireComponent(
     typeof(EventManager),
     typeof(UnitInteractionHandler))]
-public class GameManager : MonoBehaviour
+public class CombatManager : MonoBehaviour
 {
-    public static GameManager Instance { get; private set; }
+    public static CombatManager Instance { get; private set; }
     private static SideButtonInteractability s_sideButtons;
     private static EventManager s_sideButtonEventManager;
     private UnitInteractionHandler m_unitInteractionHandler;

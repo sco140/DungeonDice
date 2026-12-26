@@ -40,14 +40,14 @@ public sealed class SideButtonInteractabilityTests
     {
         var first = new SideButtonInputLock();
         var second = new SideButtonInputLock();
-        Assert.That(GameManager.Instance, Is.Null);
+        Assert.That(CombatManager.Instance, Is.Null);
         EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, first);
         EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, first);
-        GameManager.SideButtons.Attach(SideButton.Left, m_left);
-        GameManager.SideButtons.Attach(SideButton.Right, m_right);
+        CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+        CombatManager.SideButtons.Attach(SideButton.Right, m_right);
         EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, second);
-        GameManager.SideButtons.SetDesired(SideButton.Left, true);
-        GameManager.SideButtons.SetDesired(SideButton.Right, false);
+        CombatManager.SideButtons.SetDesired(SideButton.Left, true);
+        CombatManager.SideButtons.SetDesired(SideButton.Right, false);
         EventManager.TriggerEventImmediate(EventNames.ReleaseSideButtonLock, first);
         EventManager.TriggerEventImmediate(EventNames.ReleaseSideButtonLock, first);
         Assert.That(m_left.interactable, Is.False);
@@ -61,21 +61,21 @@ public sealed class SideButtonInteractabilityTests
     [Test]
     public void VisibilityRemainsIndependentFromLocksAndDesiredState()
     {
-        GameManager.SideButtons.Attach(SideButton.Left, m_left);
-        GameManager.SideButtons.Attach(SideButton.Right, m_right);
+        CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+        CombatManager.SideButtons.Attach(SideButton.Right, m_right);
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_rightObject.activeSelf, Is.True);
 
         var token = new SideButtonInputLock();
         token.Acquire();
-        GameManager.SideButtons.SetDesired(SideButton.Left, true);
-        GameManager.SideButtons.SetVisibility(SideButton.Left, true);
-        GameManager.SideButtons.SetVisibility(SideButton.Right, false);
+        CombatManager.SideButtons.SetDesired(SideButton.Left, true);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, true);
+        CombatManager.SideButtons.SetVisibility(SideButton.Right, false);
         Assert.That(m_leftObject.activeSelf, Is.True);
         Assert.That(m_left.interactable, Is.False);
         Assert.That(m_rightObject.activeSelf, Is.False);
 
-        GameManager.SideButtons.SetVisibility(SideButton.Left, false);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, false);
         token.Release();
         Assert.That(m_leftObject.activeSelf, Is.False);
         Assert.That(m_left.interactable, Is.True);
@@ -85,10 +85,10 @@ public sealed class SideButtonInteractabilityTests
     [Test]
     public void VisibilitySetBeforeAttachmentIsAppliedToTheButton()
     {
-        GameManager.SideButtons.SetVisibility(SideButton.Left, true);
-        GameManager.SideButtons.SetVisibility(SideButton.Right, false);
-        GameManager.SideButtons.Attach(SideButton.Left, m_left);
-        GameManager.SideButtons.Attach(SideButton.Right, m_right);
+        CombatManager.SideButtons.SetVisibility(SideButton.Left, true);
+        CombatManager.SideButtons.SetVisibility(SideButton.Right, false);
+        CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+        CombatManager.SideButtons.Attach(SideButton.Right, m_right);
         Assert.That(m_leftObject.activeSelf, Is.True);
         Assert.That(m_rightObject.activeSelf, Is.False);
     }
@@ -102,10 +102,10 @@ public sealed class SideButtonInteractabilityTests
         try
         {
             var replacement = replacementObject.GetComponent<Button>();
-            GameManager.SideButtons.Attach(SideButton.Left, m_left);
-            GameManager.SideButtons.Attach(SideButton.Left, replacement);
-            GameManager.DetachSideButton(SideButton.Left, m_left);
-            GameManager.SideButtons.Attach(SideButton.Left, replacement);
+            CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+            CombatManager.SideButtons.Attach(SideButton.Left, replacement);
+            CombatManager.DetachSideButton(SideButton.Left, m_left);
+            CombatManager.SideButtons.Attach(SideButton.Left, replacement);
             Assert.That(replacement.interactable, Is.False);
             EventManager.TriggerEventImmediate(EventNames.ReleaseSideButtonLock, token);
             Assert.That(replacement.interactable, Is.True);
@@ -117,10 +117,10 @@ public sealed class SideButtonInteractabilityTests
     }
 
     [Test]
-    public void EventManagerReplacementRetainsGameManagerState()
+    public void EventManagerReplacementRetainsCombatManagerState()
     {
         var token = new SideButtonInputLock();
-        GameManager.SideButtons.Attach(SideButton.Left, m_left);
+        CombatManager.SideButtons.Attach(SideButton.Left, m_left);
         EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, token);
         Object.DestroyImmediate(EventManager.Instance.gameObject);
         Assert.That(m_left.interactable, Is.False);
@@ -134,24 +134,24 @@ public sealed class SideButtonInteractabilityTests
     }
 
     [Test]
-    public void GameManagerReplacementDoesNotLoseActiveLock()
+    public void CombatManagerReplacementDoesNotLoseActiveLock()
     {
         var token = new SideButtonInputLock();
         token.Acquire();
-        GameManager.SideButtons.Attach(SideButton.Left, m_left);
-        var firstObject = new GameObject("FirstGameManager");
-        var secondObject = new GameObject("SecondGameManager");
+        CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+        var firstObject = new GameObject("FirstCombatManager");
+        var secondObject = new GameObject("SecondCombatManager");
         try
         {
-            var first = firstObject.AddComponent<GameManager>();
+            var first = firstObject.AddComponent<CombatManager>();
             InvokeAwake(first);
-            typeof(GameManager).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(first, null);
-            var second = secondObject.AddComponent<GameManager>();
+            typeof(CombatManager).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(first, null);
+            var second = secondObject.AddComponent<CombatManager>();
             InvokeAwake(second);
             Assert.That(m_left.interactable, Is.False);
             token.Release();
             Assert.That(m_left.interactable, Is.True);
-            typeof(GameManager).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(second, null);
+            typeof(CombatManager).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(second, null);
         }
         finally
         {
@@ -161,7 +161,7 @@ public sealed class SideButtonInteractabilityTests
     }
 
     [Test]
-    public void HandlerSetupAndClickUseGameManagerDesiredState()
+    public void HandlerSetupAndClickUseCombatManagerDesiredState()
     {
         var leftLabel = CreateLabel(m_leftObject);
         var rightLabel = CreateLabel(m_rightObject);
@@ -203,16 +203,16 @@ public sealed class SideButtonInteractabilityTests
         typeof(DiceManager).GetField("diceSpawnPoint", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(manager, spawnPoint);
         try
         {
-            GameManager.SideButtons.Attach(SideButton.Left, m_left);
-            GameManager.SideButtons.Attach(SideButton.Right, m_right);
+            CombatManager.SideButtons.Attach(SideButton.Left, m_left);
+            CombatManager.SideButtons.Attach(SideButton.Right, m_right);
             var owner = unitObject.AddComponent<UnitController>();
             var request = new DiceRollRequest(new List<DiceRollEntry> { new DiceRollEntry(die, owner) });
             var otherLock = new SideButtonInputLock();
             EventManager.TriggerEventImmediate(EventNames.AcquireSideButtonLock, otherLock);
             DiceManager.SetUpDice(request);
             DiceManager.SetUpDice(request);
-            GameManager.SideButtons.SetDesired(SideButton.Left, false);
-            GameManager.SideButtons.SetDesired(SideButton.Right, true);
+            CombatManager.SideButtons.SetDesired(SideButton.Left, false);
+            CombatManager.SideButtons.SetDesired(SideButton.Right, true);
             DiceManager.ProcessDiceValue("Die", owner, new BaseDice.DieFace<BurnDamage> { m_type = BurnDamage.Nothing });
             Assert.That(m_left.interactable, Is.False);
             Assert.That(m_right.interactable, Is.False);
@@ -250,7 +250,7 @@ public sealed class SideButtonInteractabilityTests
 
     private static void ResetOwner()
     {
-        typeof(GameManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        typeof(CombatManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     }
 
     private static TextMeshProUGUI CreateLabel(GameObject parent)

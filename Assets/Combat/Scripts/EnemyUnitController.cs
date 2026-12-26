@@ -7,7 +7,7 @@ public class EnemyUnitController : UnitController
 {
     override public void OnPointerClick(PointerEventData eventData)
     {
-        int unitId = GameManager.Instance.GetUnitId(this);
+        int unitId = CombatManager.Instance.GetUnitId(this);
 
         EventManager.TriggerEvent(
             EventNames.UnitClicked,

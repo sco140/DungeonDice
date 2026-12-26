@@ -39,7 +39,7 @@ public sealed class DiceReuseTests
         Physics.defaultSolverVelocityIterations = m_originalSolverVelocityIterations;
         typeof(PlayerTeamManager).GetProperty("Instance").SetValue(null, null);
         typeof(SkillMenuHandler).GetField("m_Instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
-        typeof(GameManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        typeof(CombatManager).GetMethod("ResetSideButtons", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     }
 
     [UnityTest]
@@ -47,8 +47,8 @@ public sealed class DiceReuseTests
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dice/D6.prefab");
         Assert.That(prefab, Is.Not.Null);
-        var gameObject = Track(new GameObject("TestGameManager"));
-        gameObject.AddComponent<GameManager>();
+        var gameObject = Track(new GameObject("TestCombatManager"));
+        gameObject.AddComponent<CombatManager>();
         var spawn = Track(new GameObject("TestSpawn"));
         spawn.transform.position = new Vector3(20, 15, 5);
         var managerObject = Track(new GameObject("TestDiceManager"));

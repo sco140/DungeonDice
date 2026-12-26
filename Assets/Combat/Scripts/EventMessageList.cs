@@ -94,7 +94,7 @@ namespace GameUtility
                 return null;
             }
 
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_damageOwnerTypeKey],
                 m_parameters[m_damageOwnerIdKey],
@@ -115,7 +115,7 @@ namespace GameUtility
                 return null;
             }
 
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_damageTargetTypeKey],
                 m_parameters[m_damageTargetIdKey],
@@ -138,7 +138,7 @@ namespace GameUtility
         }
         public UnitController GetHealingOwner()
         {
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_healingOwnerTypeKey],
                 m_parameters[m_healingOwnerIdKey],
@@ -147,7 +147,7 @@ namespace GameUtility
         }
         public UnitController GetHealingTarget()
         {
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_healingTargetTypeKey],
                 m_parameters[m_healingTargetIdKey],
@@ -169,7 +169,7 @@ namespace GameUtility
         }
         public UnitController GetStatusOwner()
         {
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_statusOwnerTypeKey],
                 m_parameters[m_statusOwnerIdKey],
@@ -178,7 +178,7 @@ namespace GameUtility
         }
         public UnitController GetStatusTarget()
         {
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_statusTargetTypeKey],
                 m_parameters[m_statusTargetIdKey],
@@ -199,7 +199,7 @@ namespace GameUtility
         }
         public UnitController GetDiceOwner()
         {
-            GameManager gameManager = GameManager.Instance;
+            CombatManager gameManager = CombatManager.Instance;
             gameManager.TryGetUnit(
                 (UnitType)m_parameters[m_diceOwnerTypeKey],
                 m_parameters[m_diceOwnerIdKey],
