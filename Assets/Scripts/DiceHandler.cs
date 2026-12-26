@@ -128,6 +128,9 @@ public class DiceHandler : MonoBehaviour
                     DiceManager.ProcessDiceValue(name, m_owner, faceInfo);
                 }
                 break;
+            case TraversalDice traversalDice:
+                DiceManager.ProcessDiceValue(name, new TraversalDieResult(traversalDice, result));
+                break;
             default:
                 Debug.LogError("Unknown dice type.");
                 break;

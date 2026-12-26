@@ -48,5 +48,8 @@ namespace GameUtility
         public const string AfterResourceDiceRoll = "AfterResourceDiceRoll";
         public const string EnableDiceLaunch = "EnableDiceLaunch";
         public const string DisableDiceLaunch = "DisableDiceLaunch";
+        // Map Events
+        public const string TraversalRollCompleted = "TraversalRollCompleted";
+        public const string MapCombatRequested = "MapCombatRequested";
     }
 }

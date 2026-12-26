@@ -41,6 +41,7 @@ public class DiceManager : MonoBehaviour
         new List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)>();
     private readonly List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)> m_lstRetrievedBurn =
         new List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)>();
+    private readonly List<TraversalDieResult> m_lstRetrievedTraversal = new List<TraversalDieResult>();
     private int m_settledDiceCount;
     // The diePrefab should be assigned in the Unity Inspector.
     // This is the prefab that will be instantiated when spawning dice.
@@ -134,6 +135,7 @@ public class DiceManager : MonoBehaviour
         m_rollLock = null;
         m_lstRetrievedResource.Clear();
         m_lstRetrievedBurn.Clear();
+        m_lstRetrievedTraversal.Clear();
         m_settledDiceCount = 0;
         m_activeDiceCount = 0;
         if (!m_isIdle)
@@ -209,6 +211,7 @@ public class DiceManager : MonoBehaviour
         Instance.m_activeDiceCount = diceCount;
         Instance.m_lstRetrievedResource.Clear();
         Instance.m_lstRetrievedBurn.Clear();
+        Instance.m_lstRetrievedTraversal.Clear();
         Instance.m_settledDiceCount = 0;
         Instance.m_isIdle = true;
 
@@ -334,9 +337,11 @@ public class DiceManager : MonoBehaviour
         var completedLock = manager.m_rollLock;
         var resources = new List<(UnitController owner, BaseDice.DieFace<ResourceFaceResult> face)>(manager.m_lstRetrievedResource);
         var burns = new List<(UnitController owner, BaseDice.DieFace<BurnDamage> face)>(manager.m_lstRetrievedBurn);
+        var traversal = new List<TraversalDieResult>(manager.m_lstRetrievedTraversal);
         manager.m_rollLock = null;
         manager.m_lstRetrievedResource.Clear();
         manager.m_lstRetrievedBurn.Clear();
+        manager.m_lstRetrievedTraversal.Clear();
         manager.m_settledDiceCount = 0;
         manager.m_activeDiceCount = 0;
         manager.m_isIdle = true;
@@ -348,6 +353,12 @@ public class DiceManager : MonoBehaviour
             if (manager != null && manager.m_rollLock == null)
             {
                 EventManager.TriggerEvent(EventNames.DisableDiceLaunch);
+            }
+            if (traversal.Count > 0)
+            {
+                EventManager.TriggerEventImmediate(
+                    EventNames.TraversalRollCompleted,
+                    new TraversalRollResult(traversal));
             }
         }
         finally
@@ -450,6 +461,13 @@ public class DiceManager : MonoBehaviour
     {
         Debug.Log($"Burn dice result for {dieName}, owner {owner?.name}: {result.m_type}, amount {result.amount}");
         Instance.m_lstRetrievedBurn.Add((owner, result));
+        CompleteSettledDie();
+    }
+
+    public static void ProcessDiceValue(string dieName, TraversalDieResult result)
+    {
+        Debug.Log($"Traversal dice result for {dieName}: face {result.FaceIndex}, worth {result.Pips}");
+        Instance.m_lstRetrievedTraversal.Add(result);
         CompleteSettledDie();
     }
 }
