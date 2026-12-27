@@ -1,0 +1,12 @@
+{
+	"name": "DungeonDice.MapPlayModeTests",
+	"references": [
+		"DungeonDice.Runtime",
+		"Unity.ugui",
+		"Unity.TextMeshPro"
+	],
+	"optionalUnityReferences": [
+		"TestAssemblies"
+	],
+	"autoReferenced": false
+}
