@@ -25,9 +25,11 @@ public class PlayerTeamManager : TeamManager
     }
     public void OnDestroy()
     {
+        if (Instance != this) return;
         EventManager.Unregister<Event_ResourceUpdate>(
             EventNames.RequestResourceUpdate,
             UpdateResources);
+        Instance = null;
     }
     public static void UpdateResources(Event_ResourceUpdate eventData)
     {

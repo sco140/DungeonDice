@@ -84,6 +84,32 @@ public class TeamManager : MonoBehaviour, IHighlightObject
         return m_Units;
     }
 
+    public void CopyTeamState(out BaseCharacters[] characters, out int[] health)
+    {
+        characters = new BaseCharacters[UnitCount];
+        health = new int[UnitCount];
+        for (int i = 0; i < UnitCount; i++)
+        {
+            var unit = GetUnitAt(i);
+            if (unit != null)
+            {
+                characters[i] = unit.Character;
+                health[i] = unit.Health;
+            }
+        }
+    }
+
+    internal bool IsDefeatedTeam()
+    {
+        if (UnitCount == 0) return false;
+        for (int i = 0; i < UnitCount; i++)
+        {
+            var unit = GetUnitAt(i);
+            if (unit == null || unit.Character == null || !unit.IsDefeated) return false;
+        }
+        return true;
+    }
+
     public UnitController GetUnitController(int index)
     {
         if (index < 0 || index >= m_Units.Length)

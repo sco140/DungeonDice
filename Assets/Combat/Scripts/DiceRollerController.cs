@@ -15,7 +15,7 @@ public class DiceRollerController :
     public GameObject m_objDiceCameraPanel;
     public Image m_cBackgroundPanel;
     Vector2 m_initialMousePosition;
-    private void Awake()
+    private void OnEnable()
     {
         EventManager.Register(EventNames.EnableDiceLaunch, new EventHandler<DiceRollRequest>(EnableDiceLaunch));
         EventManager.Register(EventNames.DisableDiceLaunch, new EventHandler(DisableDiceLaunch));
@@ -39,7 +39,7 @@ public class DiceRollerController :
         m_objDiceCameraPanel.SetActive(false);
         m_cBackgroundPanel.enabled = false;
     }
-    private void OnDestroy()
+    private void OnDisable()
     {
         EventManager.Unregister<DiceRollRequest>(EventNames.EnableDiceLaunch, EnableDiceLaunch);
         EventManager.Unregister(EventNames.DisableDiceLaunch, DisableDiceLaunch);

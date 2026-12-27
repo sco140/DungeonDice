@@ -3,6 +3,7 @@ using System.Reflection;
 using GameUtility;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 public sealed class StatusManagerTests
 {
@@ -54,15 +55,19 @@ public sealed class StatusManagerTests
     }
 
     [Test]
-    public void DuplicateInitializationDestroysDuplicateWithoutReplacingSingleton()
+    public void DuplicateInitializationDestroysOnlyDuplicateComponent()
     {
         var duplicateObject = new GameObject("DuplicateStatusManager");
         m_objects.Add(duplicateObject);
         var duplicate = duplicateObject.AddComponent<StatusManager>();
+        var otherComponent = duplicateObject.AddComponent<BoxCollider>();
 
+        LogAssert.Expect(LogType.Error, "A second StatusManager cannot own combat statuses.");
         duplicate.Initialize();
 
-        Assert.That(duplicateObject == null, Is.True);
+        Assert.That(duplicate == null, Is.True);
+        Assert.That(duplicateObject == null, Is.False);
+        Assert.That(otherComponent == null, Is.False);
         Assert.That(StatusManager.Instance, Is.SameAs(m_statusManager));
     }
 

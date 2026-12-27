@@ -75,6 +75,18 @@ public sealed class DiceReuseTests
         SetField(team, "m_Units", new UnitController[] { unit }, typeof(TeamManager));
         teamObject.SetActive(true);
 
+        var enemyObject = Track(new GameObject("TestEnemy"));
+        enemyObject.SetActive(false);
+        var enemyUnit = enemyObject.AddComponent<UnitController>();
+        SetField(enemyUnit, "m_baseCharacter", character, typeof(UnitController));
+        SetField(enemyUnit, "m_outline", enemyObject.AddComponent<Outline>(), typeof(UnitController));
+        enemyObject.SetActive(true);
+        var enemyTeamObject = Track(new GameObject("TestEnemyTeam"));
+        enemyTeamObject.SetActive(false);
+        var enemyTeam = enemyTeamObject.AddComponent<EnemyTeamManager>();
+        SetField(enemyTeam, "m_Units", new UnitController[] { enemyUnit }, typeof(TeamManager));
+        enemyTeamObject.SetActive(true);
+
         var panel = Track(new GameObject("TestDicePanel"));
         var rollerObject = Track(new GameObject("TestDiceRoller", typeof(RectTransform), typeof(Image)));
         rollerObject.SetActive(false);

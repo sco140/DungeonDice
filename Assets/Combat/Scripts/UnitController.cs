@@ -1,4 +1,4 @@
-﻿using GameUtility;
+using GameUtility;
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,6 +29,7 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     protected UnitHudHandler m_unitHudHandler;
     protected BaseSkill[] m_lstSkills;
     protected int m_health;
+    private bool m_characterValidated;
 
     // Getters
     public BaseCharacters Character => m_baseCharacter;
@@ -47,7 +48,6 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
 
         if (!m_baseCharacter)
         {
-            Debug.LogError($"Unit {name} has no BaseCharacters asset assigned.");
             m_health = 1;
         }
         else
@@ -62,6 +62,26 @@ public class UnitController : MonoBehaviour, IPointerClickHandler, IHighlightObj
     {
         Unhighlight();
     }
+
+    private void LateUpdate()
+    {
+        if (m_characterValidated) return;
+        m_characterValidated = true;
+        if (m_baseCharacter == null)
+        {
+            Debug.LogError($"Unit {name} has no BaseCharacters asset assigned.");
+        }
+    }
+
+    internal void InitializeCharacter(BaseCharacters character, int health)
+    {
+        m_baseCharacter = character;
+        m_lstSkills = character.m_lstSkills;
+        m_health = health;
+        if (m_visualRoot != null) m_visualRoot.SetActive(health > 0);
+        UpdateHealthBar();
+    }
+
     public void TakeDamage(int damage)
     {
         TakeDamage(damage, DamageType.Normal, null);

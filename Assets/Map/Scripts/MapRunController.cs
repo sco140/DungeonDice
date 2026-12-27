@@ -26,6 +26,8 @@ namespace DungeonDice.Map
         [Tooltip("0 = a new random seed each run. Any other value repeats the same rewards every run.")]
         [SerializeField] private int m_seedOverride = 0;
         [SerializeField] private MapIcons m_icons;
+        [Tooltip("Prototype party character assets, in combat slot order.")]
+        [SerializeField] private List<BaseCharacters> m_partyCharacters = new();
 
         private readonly Dictionary<MapPhase, GameObject> m_screens = new();
 
@@ -50,11 +52,31 @@ namespace DungeonDice.Map
             AddScreen<CombatStandInScreen>(MapPhase.Combat);
             AddScreen<RewardScreen>(MapPhase.Reward);
             AddScreen<RunEndScreen>(MapPhase.RunEnd);
+            if (GetComponent<MapCombatCoordinator>() == null)
+                gameObject.AddComponent<MapCombatCoordinator>();
         }
 
         private void Start()
         {
-            StartRun(null);
+            StartRun(CreatePrototypeParty());
+        }
+
+        private IMapParty CreatePrototypeParty()
+        {
+            if (m_partyCharacters.Count == 0)
+            {
+                Debug.LogWarning("MapRunController: no prototype party configured; using the combat stand-in.");
+                return null;
+            }
+            try
+            {
+                return new PrototypeParty(m_partyCharacters);
+            }
+            catch (ArgumentException exception)
+            {
+                Debug.LogError($"MapRunController: invalid prototype party: {exception.Message}");
+                return null;
+            }
         }
 
         private void OnDestroy()
@@ -97,7 +119,7 @@ namespace DungeonDice.Map
         public void SetParty(IMapParty party) => State.Party = party;
 
         /// <summary>Throw the current run away and start again.</summary>
-        public void RestartRun() => StartRun(null);
+        public void RestartRun() => StartRun(CreatePrototypeParty());
 
         /// <summary>Called by the dice pick screen; enters the act at its start node.</summary>
         public void ConfirmTraversalDice(IReadOnlyList<TraversalDice> dice)
@@ -164,6 +186,14 @@ namespace DungeonDice.Map
                     State.ResolveCurrentNode();
                     break;
             }
+        }
+
+        /// <summary>Return an accepted encounter to the stand-in after a transition failure.</summary>
+        public void CombatTransitionFailed()
+        {
+            if (State.Phase != MapPhase.Combat || !CombatHandedOff) return;
+            CombatHandedOff = false;
+            SetPhase(MapPhase.Combat);
         }
 
         /// <summary>Call this when a fight ends. Winning opens the node's exits (or wins the run at the Boss); losing ends the run.</summary>

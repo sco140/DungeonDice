@@ -723,6 +723,10 @@ MonoBehaviour:
   m_restHealFraction: 0.3
   m_seedOverride: 0
   m_icons: {fileID: 11400000, guid: dc80b35ecea399a34e60dc981c899e4c, type: 2}
+  m_partyCharacters:
+  - {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
+  - {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
+  - {fileID: 11400000, guid: 2d60493668d4a9d468914e864b49e2b8, type: 2}
 --- !u!1 &704061686 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8964032189343602776, guid: 90cc62a4249521d4d977bc7de8648ba5, type: 3}

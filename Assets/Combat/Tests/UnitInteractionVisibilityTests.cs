@@ -17,6 +17,8 @@ public sealed class UnitInteractionVisibilityTests
     private GameObject m_interactionObject;
     private GameObject m_teamObject;
     private GameObject m_unitObject;
+    private GameObject m_enemyTeamObject;
+    private GameObject m_enemyUnitObject;
     private UnitInteractionHandler m_interaction;
     private SkillMenuHandler m_menu;
     private Button m_leftButton;
@@ -75,6 +77,8 @@ public sealed class UnitInteractionVisibilityTests
         Object.DestroyImmediate(m_menuObject);
         Object.DestroyImmediate(m_teamObject);
         Object.DestroyImmediate(m_unitObject);
+        if (m_enemyTeamObject != null) Object.DestroyImmediate(m_enemyTeamObject);
+        if (m_enemyUnitObject != null) Object.DestroyImmediate(m_enemyUnitObject);
         if (m_skill != null)
         {
             Object.DestroyImmediate(m_skill);
@@ -368,6 +372,121 @@ public sealed class UnitInteractionVisibilityTests
     }
 
     [Test]
+    public void EnemyInspectionShowsDisabledSkillAndRejectsForcedExecution()
+    {
+        SetupSkill();
+        var enemy = SetupEnemy();
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(enemy, new BaseSkill[] { m_skill, m_skill });
+        var secondObject = CreateButton("Second Enemy Skill");
+        secondObject.transform.SetParent(m_menuObject.transform);
+        var secondButton = secondObject.GetComponent<Button>();
+        m_menu.m_SkillButton[1] = secondButton;
+        typeof(TeamManager).GetField("m_red", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(EnemyTeamManager.Instance, 3);
+        typeof(TeamManager).GetField("m_blue", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(EnemyTeamManager.Instance, 2);
+        AddMana(3, 2, 0);
+
+        ClickEnemy();
+
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.True);
+        Assert.That(m_skillButton.gameObject.activeSelf, Is.True);
+        Assert.That(secondButton.gameObject.activeSelf, Is.True);
+        Assert.That(m_skillButton.interactable, Is.False);
+        Assert.That(secondButton.interactable, Is.False);
+        Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Test Skill"));
+        m_skillButton.onClick.Invoke();
+        secondButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        LogAssert.Expect(LogType.Warning, "The player cannot execute an enemy's skill.");
+        Invoke(m_menu, "ExecuteSkill", m_skill, enemy, new List<UnitController> { m_unit });
+        Assert.That(m_skill.Executions, Is.Zero);
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(3, 2, 0)));
+        Assert.That(EnemyTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(3, 2, 0)));
+    }
+
+    [Test]
+    public void SwitchingUnitsReplacesCallbacksAndRestoresPlayerSkillButtons()
+    {
+        SetupSkill();
+        SetupEnemy();
+        var secondObject = CreateButton("Second Skill");
+        secondObject.transform.SetParent(m_menuObject.transform);
+        var secondButton = secondObject.GetComponent<Button>();
+        m_menu.m_SkillButton[1] = secondButton;
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(m_unit, new BaseSkill[] { m_skill, m_skill });
+        AddMana(3, 2, 0);
+
+        ClickUnit();
+        Assert.That(m_skillButton.interactable, Is.True);
+        Assert.That(secondButton.gameObject.activeSelf, Is.True);
+        ClickEnemy();
+        Assert.That(m_skillButton.interactable, Is.False);
+        Assert.That(secondButton.gameObject.activeSelf, Is.False);
+        secondButton.onClick.Invoke();
+        m_skillButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        ClickUnit();
+        Assert.That(m_skillButton.interactable, Is.True);
+        Assert.That(secondButton.gameObject.activeSelf, Is.True);
+        m_skillButton.onClick.Invoke();
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        ClickUnit();
+        m_rightButton.onClick.Invoke();
+        Assert.That(m_skill.Executions, Is.EqualTo(1));
+        Assert.That(m_skill.LastCaster, Is.SameAs(m_unit));
+        Assert.That(PlayerTeamManager.Instance.GetResources(), Is.EqualTo(Tuple.Create(1, 1, 0)));
+    }
+
+    [Test]
+    public void EnemyCooldownRefreshUpdatesLabelButNeverEnablesButton()
+    {
+        var statusObject = new GameObject("StatusManager");
+        var status = statusObject.AddComponent<StatusManager>();
+        status.Initialize();
+        try
+        {
+            SetupSkill();
+            var enemy = SetupEnemy();
+            status.ApplyStatusEffect(enemy, StatusTypes.Cooldown, 1, m_skill);
+            ClickEnemy();
+            Assert.That(m_skillButton.interactable, Is.False);
+            Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Test Skill (Cooldown: 1)"));
+            EventManager.TriggerEventImmediate(EventNames.BeforeTurnStart, new TurnEventMessage(enemy));
+            EventManager.TriggerEventImmediate(EventNames.AfterTurnStart, new TurnEventMessage(enemy));
+            Assert.That(m_skillButton.interactable, Is.False);
+            Assert.That(m_skillButton.GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("Test Skill"));
+            m_skillButton.onClick.Invoke();
+            Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.DEFAULT));
+        }
+        finally
+        {
+            Object.DestroyImmediate(statusObject);
+        }
+    }
+
+    [Test]
+    public void EnemyClickDuringTargetSelectionSelectsEnemyInsteadOfOpeningInspection()
+    {
+        SetupSkill();
+        var enemy = SetupEnemy();
+        List<UnitController> selected = null;
+        m_interaction.RequestTarget(new TargetRequestEventData(1, true, TargetScope.ENEMY, TargetType.SINGLE,
+            targets => selected = targets));
+        Assert.That(enemy.IsHighlighted, Is.True);
+
+        ClickEnemy();
+
+        Assert.That(m_interaction.InteractionMode, Is.EqualTo(InteractionMode.SELECT_TARGET));
+        Assert.That(m_menuObject.GetComponent<Canvas>().enabled, Is.False);
+        Assert.That(enemy.IsHighlighted, Is.False);
+        m_rightButton.onClick.Invoke();
+        Assert.That(selected, Is.EqualTo(new[] { enemy }));
+    }
+
+    [Test]
     public void InsufficientManaKeepsSkillMenuOpenWithoutRequestOrSpending()
     {
         SetupSkill();
@@ -599,6 +718,15 @@ public sealed class UnitInteractionVisibilityTests
         m_character.m_lstDiceValues.Add(m_die);
         typeof(UnitController).GetField("m_baseCharacter", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(m_unit, m_character);
+        m_enemyUnitObject = new GameObject("Enemy");
+        var enemy = m_enemyUnitObject.AddComponent<UnitController>();
+        m_enemyTeamObject = new GameObject("EnemyTeam");
+        var enemyTeam = m_enemyTeamObject.AddComponent<EnemyTeamManager>();
+        typeof(EnemyTeamManager).GetProperty("Instance").SetValue(null, enemyTeam);
+        typeof(TeamManager).GetField("m_Units", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(enemyTeam, new[] { enemy });
+        Assert.That(m_interactionObject.GetComponent<CombatManager>().InitializeCombat(
+            new[] { m_character }, new[] { (int)m_character.m_nHealth }, new[] { m_character }), Is.True);
         var rollRequests = new List<DiceRollRequest>();
         EventManager.Register(EventNames.EnableDiceLaunch,
             new GameUtility.EventHandler<DiceRollRequest>(rollRequests.Add));
@@ -639,6 +767,28 @@ public sealed class UnitInteractionVisibilityTests
         m_menu.m_SkillButton[0] = m_skillButton;
         typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(m_unit, new BaseSkill[] { m_skill });
+    }
+
+    private EnemyUnitController SetupEnemy()
+    {
+        m_enemyUnitObject = new GameObject("Enemy");
+        var enemy = m_enemyUnitObject.AddComponent<EnemyUnitController>();
+        enemy.m_objSkillMenuPosition = m_enemyUnitObject;
+        typeof(UnitController).GetField("m_outline", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(enemy, m_enemyUnitObject.AddComponent<Outline>());
+        typeof(UnitController).GetField("m_lstSkills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(enemy, new BaseSkill[] { m_skill });
+        m_enemyTeamObject = new GameObject("EnemyTeam");
+        var team = m_enemyTeamObject.AddComponent<EnemyTeamManager>();
+        typeof(EnemyTeamManager).GetProperty("Instance").SetValue(null, team);
+        typeof(TeamManager).GetField("m_Units", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(team, new UnitController[] { enemy });
+        return enemy;
+    }
+
+    private void ClickEnemy()
+    {
+        m_interaction.OnUnitClicked(new UnitClickedEventData { unitType = UnitType.ENEMY, unitId = 0 });
     }
 
     private static void AddMana(int red, int blue, int yellow)
@@ -695,12 +845,14 @@ public sealed class VisibilityTestUnitController : UnitController
 public sealed class VisibilityTestSkill : BaseSkill
 {
     public int Executions { get; private set; }
+    public UnitController LastCaster { get; private set; }
     public UnitController LastTarget { get; private set; }
     public override Mana ManaCost => new Mana { m_red = 2, m_blue = 1 };
 
     public override void Execute(UnitController caster, UnitController target, BaseSkill sourceSkill)
     {
         Executions++;
+        LastCaster = caster;
         LastTarget = target;
     }
 }

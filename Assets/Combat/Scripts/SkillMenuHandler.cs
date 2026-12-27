@@ -65,18 +65,20 @@ public class SkillMenuHandler : MonoBehaviour
         }
 
         m_displayedUnit = unitController;
-        foreach (var button in m_SkillButton)
+        var skills = unitController.LstSkills;
+        for (int i = 0; i < m_SkillButton.Length; i++)
         {
+            var button = m_SkillButton[i];
             if (button == null)
             {
                 continue;
             }
 
-            var skills = unitController.LstSkills;
-            var unitSkill = skills[Array.IndexOf(m_SkillButton, button)];
+            button.onClick.RemoveAllListeners();
+            var unitSkill = i < skills.Length ? skills[i] : null;
             if (unitSkill == null)
             {
-                Debug.LogWarning($"No skill assigned to button at index {Array.IndexOf(m_SkillButton, button)}.");
+                Debug.LogWarning($"No skill assigned to button at index {i}.");
                 button.gameObject.SetActive(false);
                 continue;
             }
@@ -89,6 +91,11 @@ public class SkillMenuHandler : MonoBehaviour
             button.gameObject.SetActive(true);
             UpdateCooldownButton(button, unitSkill, unitController);
 
+            if (!CanPlayerControlSkill(unitController))
+            {
+                continue;
+            }
+
             var targetRequestData = new TargetRequestEventData(
                 maxTargetNumber: unitSkill.m_maxTargetNumber,
                 isMaxRequired: unitSkill.m_isMaxRequired,
@@ -99,9 +106,12 @@ public class SkillMenuHandler : MonoBehaviour
                     unitController,
                     targets));
 
-            button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>
             {
+                if (!CanPlayerControlSkill(unitController) || m_displayedUnit != unitController || !m_Canvas.enabled)
+                {
+                    return;
+                }
                 if (StatusManager.Instance != null &&
                     StatusManager.Instance.GetSkillStackCount(unitController, StatusTypes.Cooldown, unitSkill) > 0)
                 {
@@ -129,12 +139,14 @@ public class SkillMenuHandler : MonoBehaviour
         m_Canvas.enabled = true;
     }
 
+    private static bool CanPlayerControlSkill(UnitController unit) => unit is not EnemyUnitController;
+
     private static void UpdateCooldownButton(Button button, BaseSkill skill, UnitController unit)
     {
         int turns = StatusManager.Instance != null
             ? StatusManager.Instance.GetSkillStackCount(unit, StatusTypes.Cooldown, skill)
             : 0;
-        button.interactable = turns == 0;
+        button.interactable = CanPlayerControlSkill(unit) && turns == 0;
         button.GetComponentInChildren<TextMeshProUGUI>().text = turns > 0
             ? $"{skill.name} (Cooldown: {turns})"
             : skill.name;
@@ -169,6 +181,11 @@ public class SkillMenuHandler : MonoBehaviour
     {
         if (skill == null || caster == null || targets == null)
         {
+            return;
+        }
+        if (!CanPlayerControlSkill(caster))
+        {
+            Debug.LogWarning("The player cannot execute an enemy's skill.");
             return;
         }
 

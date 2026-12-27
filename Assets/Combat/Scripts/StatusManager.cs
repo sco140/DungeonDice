@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using GameUtility;
 using System;
@@ -163,14 +163,7 @@ public class StatusManager : MonoBehaviour
     private static StatusManager s_instance;
     public static StatusManager Instance
     {
-        get
-        {
-            if (s_instance == null)
-            {
-                s_instance = null;
-            }
-            return s_instance;
-        }
+        get => s_instance != null ? s_instance : null;
         private set => s_instance = value;
     }
 
@@ -191,13 +184,14 @@ public class StatusManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            Debug.LogError("A second StatusManager cannot own combat statuses.", this);
             if (Application.isPlaying)
             {
-                Destroy(gameObject);
+                Destroy(this);
             }
             else
             {
-                DestroyImmediate(gameObject);
+                DestroyImmediate(this);
             }
             return;
         }
@@ -208,17 +202,22 @@ public class StatusManager : MonoBehaviour
         }
 
         Instance = this;
-        if (Application.isPlaying)
-        {
-            DontDestroyOnLoad(gameObject);
-        }
     }
     private void OnDestroy()
     {
-        if (Instance == this)
+        if (ReferenceEquals(s_instance, this))
         {
-            Instance = null;
+            ClearAllStatuses();
+            s_instance = null;
         }
+    }
+
+    public void ClearAllStatuses()
+    {
+        var snapshot = new List<BaseStatusEffect>();
+        foreach (var effects in m_statusEffects.Values) snapshot.AddRange(effects);
+        foreach (var effect in snapshot) effect.RemoveEffect();
+        m_statusEffects.Clear();
     }
     public int GetStackCount(UnitController target, StatusTypes effect)
     {

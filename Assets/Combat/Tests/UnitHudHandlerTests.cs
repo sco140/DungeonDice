@@ -103,8 +103,9 @@ public sealed class UnitHudHandlerTests
     {
         SetField(m_unit, typeof(UnitController), "m_baseCharacter", null);
         LogAssert.Expect(LogType.Error, "Unit TestUnit has no Outline component assigned.");
-        LogAssert.Expect(LogType.Error, "Unit TestUnit has no BaseCharacters asset assigned.");
         InvokeAwake();
+        LogAssert.Expect(LogType.Error, "Unit TestUnit has no BaseCharacters asset assigned.");
+        typeof(UnitController).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(m_unit, null);
         Assert.That(m_unit.Health, Is.EqualTo(1));
         Assert.That(m_barObject.transform.localScale.x, Is.EqualTo(1f));
 

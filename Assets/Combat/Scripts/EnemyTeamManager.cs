@@ -4,6 +4,9 @@ using UnityEngine;
 public class EnemyTeamManager : TeamManager
 {
     public static EnemyTeamManager Instance { get; private set; }
+    [SerializeField] private BaseCharacters[] m_enemyCharacters;
+    internal BaseCharacters[] ConfiguredCharacters => m_enemyCharacters != null && m_enemyCharacters.Length > 0
+        ? m_enemyCharacters : null;
 
     private void Awake()
     {
@@ -14,6 +17,11 @@ public class EnemyTeamManager : TeamManager
         }
 
         Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     public static void UpdateResources(Event_ResourceUpdate eventData)

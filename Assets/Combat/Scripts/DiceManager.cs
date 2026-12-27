@@ -27,7 +27,7 @@ public sealed class DiceRollRequest
 
 public class DiceManager : MonoBehaviour
 {
-    // Singleton instance of the DiceManager.
+    private static readonly List<DiceManager> s_managers = new List<DiceManager>();
     public static DiceManager Instance { get; private set; }
 
     public int m_idleTorqueStrength = 10;
@@ -64,94 +64,141 @@ public class DiceManager : MonoBehaviour
     private SideButtonInputLock m_rollLock;
     private Scene m_rollScene;
     private bool m_applicationQuitting;
+    private int m_rollVersion;
+    internal int RollVersion => m_rollVersion;
+    internal bool OwnsRoll(int version) => Instance == this && m_rollLock != null && m_rollVersion == version;
 
     private void OnApplicationQuit()
     {
         m_applicationQuitting = true;
     }
 
+    private void OnEnable()
+    {
+        s_managers.Add(this);
+        SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        SceneManager.sceneUnloaded += OnSceneUnloaded;
+        if (gameObject.scene == SceneManager.GetActiveScene() && Instance == null)
+            ActivateScene(gameObject.scene);
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneUnloaded -= OnSceneUnloaded;
+        s_managers.Remove(this);
+        if (Instance == this) Deactivate();
+    }
+
     private void OnDestroy()
     {
-        if (Instance != this)
+        if (Instance == this) Deactivate();
+    }
+
+    private void OnActiveSceneChanged(Scene previous, Scene next)
+    {
+        if (!ActivateScene(next) && Instance != null) Instance.Deactivate();
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (Instance == null && scene == SceneManager.GetActiveScene()) ActivateScene(scene);
+    }
+
+    /// <summary>
+    /// Selects the enabled, configured manager in a loaded scene, cancelling the previous roll.
+    /// Returns false without changing ownership if none is available. Call after additive load
+    /// and before requesting a roll. Changing Unity's active scene also selects its manager.
+    /// </summary>
+    public static bool ActivateScene(Scene scene)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return false;
+        DiceManager candidate = null;
+        foreach (var manager in s_managers)
         {
-            return;
+            if (manager != null && manager.isActiveAndEnabled && manager.gameObject.scene == scene &&
+                manager.diePrefab != null && manager.diceSpawnPoint != null &&
+                manager.diceSpawnPoint.scene == scene &&
+                manager.diePrefab.TryGetComponent<DiceHandler>(out _) &&
+                manager.diePrefab.TryGetComponent<Rigidbody>(out _))
+            {
+                candidate = manager;
+                break;
+            }
         }
-        SceneManager.sceneUnloaded -= OnSceneUnloaded;
+        if (candidate == null) return false;
+        if (Instance == candidate) return true;
+        if (Instance != null) Instance.Deactivate();
+        Instance = candidate;
+        Physics.defaultSolverIterations = 12;
+        Physics.defaultSolverVelocityIterations = 12;
+        EventManager.Register(EventNames.SetUpDice, new EventHandler<DiceRollRequest>(SetUpDice));
+        EventManager.Register(EventNames.LaunchDice, new EventHandler<Vector3>(LaunchDice));
+        return true;
+    }
+
+    /// <summary>
+    /// Cancels the current roll and relinquishes ownership if it belongs to scene.
+    /// Idempotent; does not select a replacement. Call before unloading or suspending a scene.
+    /// </summary>
+    public static void DeactivateScene(Scene scene)
+    {
+        if (Instance != null && Instance.gameObject.scene == scene) Instance.Deactivate();
+    }
+
+    private void Deactivate()
+    {
         CancelRoll();
         EventManager.Unregister<DiceRollRequest>(EventNames.SetUpDice, SetUpDice);
         EventManager.Unregister<Vector3>(EventNames.LaunchDice, LaunchDice);
-        Instance = null;
-    }
-    private void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-
-        Instance = this;
-        Physics.defaultSolverIterations = 12;
-        Physics.defaultSolverVelocityIterations = 12;
-
-        // Validate the diePrefab and diceSpawnPoint before proceeding.
-        if (Instance.diePrefab == null)
-        {
-            Debug.LogError("Die prefab is not assigned in the inspector.");
-            Instance.enabled = false;
-            return;
-        }
-
-        if (Instance.diceSpawnPoint == null)
-        {
-            Debug.LogError("Dice spawn point is not assigned in the inspector.");
-            Instance.enabled = false;
-            return;
-        }
-
-        DontDestroyOnLoad(gameObject);
-        SceneManager.sceneUnloaded += OnSceneUnloaded;
-        EventManager.Register(EventNames.SetUpDice, new EventHandler<DiceRollRequest>(SetUpDice));
-        EventManager.Register(EventNames.LaunchDice, new EventHandler<Vector3>(LaunchDice));
+        if (Instance == this) Instance = null;
     }
 
     private void OnSceneUnloaded(Scene scene)
     {
-        if (scene == m_rollScene)
-        {
-            CancelRoll();
-            m_spawnedDiceList.Clear();
-            m_rollScene = default;
-        }
+        if (scene == m_rollScene) CancelRoll();
     }
 
     private void CancelRoll()
     {
-        if (m_rollLock == null)
-        {
-            return;
-        }
         var token = m_rollLock;
+        m_rollVersion++;
         m_rollLock = null;
+        foreach (var die in m_spawnedDiceList)
+        {
+            if (die == null) continue;
+            if (die.TryGetComponent<DiceHandler>(out var handler)) handler.CancelPendingRoll();
+            die.SetActive(false);
+            if (Application.isPlaying) Destroy(die);
+            else DestroyImmediate(die);
+        }
+        m_spawnedDiceList.Clear();
         m_lstRetrievedResource.Clear();
         m_lstRetrievedBurn.Clear();
         m_lstRetrievedTraversal.Clear();
         m_settledDiceCount = 0;
         m_activeDiceCount = 0;
-        if (!m_isIdle)
-        {
-            Physics.gravity = new Vector3(0, -9.81f, 0);
-        }
+        if (!m_isIdle) Physics.gravity = new Vector3(0, -9.81f, 0);
         m_isIdle = true;
-        if (!m_applicationQuitting || EventManager.Instance != null)
-        {
-            token.Release();
-        }
+        m_rollScene = default;
+        if (token != null && (!m_applicationQuitting || EventManager.Instance != null)) token.Release();
     }
-
     // Update is called once per frame
     void Update()
     {
+        if (m_activeDiceCount > 0)
+        {
+            for (int i = 0; i < m_activeDiceCount; i++)
+            {
+                if (m_spawnedDiceList[i] == null)
+                {
+                    CancelRoll();
+                    return;
+                }
+            }
+        }
         if (m_isIdle)
         {
             // Continuously apply torque to keep them rolling.
@@ -197,6 +244,7 @@ public class DiceManager : MonoBehaviour
             }
         }
 
+        Instance.m_rollVersion++;
         Instance.m_rollScene = Instance.diceSpawnPoint.scene;
         var previousLock = Instance.m_rollLock;
         Instance.m_rollLock = new SideButtonInputLock();
@@ -207,12 +255,18 @@ public class DiceManager : MonoBehaviour
         }
 
         var diceList = Instance.m_spawnedDiceList;
+        foreach (var oldDie in diceList)
+        {
+            if (oldDie != null && oldDie.TryGetComponent<DiceHandler>(out var oldHandler))
+                oldHandler.CancelPendingRoll();
+        }
         var diceCount = rollRequest.DiceEntries.Count;
         Instance.m_activeDiceCount = diceCount;
         Instance.m_lstRetrievedResource.Clear();
         Instance.m_lstRetrievedBurn.Clear();
         Instance.m_lstRetrievedTraversal.Clear();
         Instance.m_settledDiceCount = 0;
+        if (!Instance.m_isIdle) Physics.gravity = new Vector3(0, -9.81f, 0);
         Instance.m_isIdle = true;
 
         var currentPosition = Instance.diceSpawnPoint.transform.position;
@@ -221,7 +275,7 @@ public class DiceManager : MonoBehaviour
         for (int i = 0; i < diceCount; i++)
         {
             GameObject die;
-            if (i < diceList.Count)
+            if (i < diceList.Count && diceList[i] != null)
             {
                 die = diceList[i];
                 die.SetActive(true);
@@ -234,7 +288,8 @@ public class DiceManager : MonoBehaviour
                     Quaternion.identity,
                     Instance.diceSpawnPoint.transform);
                 die.name = $"Dice_{i}";
-                diceList.Add(die);
+                if (i < diceList.Count) diceList[i] = die;
+                else diceList.Add(die);
             }
 
             if (!die.TryGetComponent(out DiceHandler handler))
@@ -245,6 +300,7 @@ public class DiceManager : MonoBehaviour
             {
                 var entry = rollRequest.DiceEntries[i];
                 handler.SetDiceInfo(entry.Dice, entry.Owner);
+                handler.SetRollManager(Instance);
             }
 
             var dieRigidBody = die.GetComponent<Rigidbody>();
@@ -267,7 +323,7 @@ public class DiceManager : MonoBehaviour
 
         for (int i = diceCount; i < diceList.Count; i++)
         {
-            diceList[i].SetActive(false);
+            if (diceList[i] != null) diceList[i].SetActive(false);
         }
 
     }
@@ -278,7 +334,7 @@ public class DiceManager : MonoBehaviour
     /// <param name="toVector">Represents the direction and magnitude of the launch</param>
     public static void LaunchDice(Vector3 toVector)
     {
-        if (Instance.m_activeDiceCount == 0)
+        if (Instance == null || Instance.m_activeDiceCount == 0)
         {
             Debug.LogWarning("No dice have been set up to launch.");
             return;
@@ -306,6 +362,11 @@ public class DiceManager : MonoBehaviour
         for (int i = 0; i < Instance.m_activeDiceCount; i++)
         {
             var die = Instance.m_spawnedDiceList[i];
+            if (die == null)
+            {
+                Instance.CancelRoll();
+                return;
+            }
             if (!die.TryGetComponent(out DiceHandler handler))
             {
                 Debug.LogWarning($"Die prefab [ {die.name} ] does not have a DiceHandler component.");

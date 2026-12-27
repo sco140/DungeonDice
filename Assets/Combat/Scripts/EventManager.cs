@@ -88,7 +88,7 @@ namespace GameUtility
         {
             if (Instance && Instance != this)
             {
-                Destroy(this);
+                enabled = false;
                 return;
             }
 

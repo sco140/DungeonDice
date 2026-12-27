@@ -1,4 +1,6 @@
+using DungeonDice;
 using GameUtility;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,15 +10,23 @@ public enum UnitType
     ENEMY = 1,
     MAX
 }
-[RequireComponent(
-    typeof(EventManager),
-    typeof(UnitInteractionHandler))]
+[RequireComponent(typeof(UnitInteractionHandler))]
 public class CombatManager : MonoBehaviour
 {
     public static CombatManager Instance { get; private set; }
     private static SideButtonInteractability s_sideButtons;
     private static EventManager s_sideButtonEventManager;
     private UnitInteractionHandler m_unitInteractionHandler;
+    [SerializeField]
+    private CombatResultHandler m_combatResultHandler;
+    private bool m_initializationAttempted;
+    private bool m_initialized;
+    private bool m_started;
+    private bool m_completed;
+    private bool m_won;
+    private bool m_completionReported;
+    public object EncounterData { get; private set; }
+    public event Action<bool> CombatCompleted;
     public static SideButtonInteractability SideButtons
     {
         get
@@ -48,9 +58,9 @@ public class CombatManager : MonoBehaviour
         }
 
         EventManager.Register(EventNames.AcquireSideButtonLock,
-            new EventHandler<SideButtonInputLock>(s_sideButtons.Acquire));
+            new GameUtility.EventHandler<SideButtonInputLock>(s_sideButtons.Acquire));
         EventManager.Register(EventNames.ReleaseSideButtonLock,
-            new EventHandler<SideButtonInputLock>(s_sideButtons.Release));
+            new GameUtility.EventHandler<SideButtonInputLock>(s_sideButtons.Release));
         s_sideButtonEventManager = EventManager.Instance;
     }
 
@@ -76,8 +86,10 @@ public class CombatManager : MonoBehaviour
         }
         Instance = this;
         EnsureSideButtonEvents();
-        EventManager.Register(EventNames.EndTurn, new EventHandler(EndTurn));
+        EventManager.Register(EventNames.EndTurn, new GameUtility.EventHandler(EndTurn));
         m_unitInteractionHandler = GetComponent<UnitInteractionHandler>();
+        if (m_combatResultHandler != null && m_combatResultHandler.gameObject != gameObject)
+            m_combatResultHandler.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
@@ -85,18 +97,134 @@ public class CombatManager : MonoBehaviour
         if (Instance == this)
         {
             EventManager.Unregister(EventNames.EndTurn, EndTurn);
-            Instance = null;
+            if (Application.isPlaying) ResetSideButtons();
+            else Instance = null;
         }
     }
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    // Call before Start, including from SceneManager.sceneLoaded.
+    public bool InitializeCombat(BaseCharacters[] playerCharacters, int[] playerHealth,
+        BaseCharacters[] enemyCharacters = null, object encounterData = null)
+    {
+        if (m_started)
+        {
+            Debug.LogError("Combat must be initialized before Start.");
+            return false;
+        }
+        m_initializationAttempted = true;
+        m_initialized = false;
+        EncounterData = null;
+        if (playerCharacters == null || playerHealth == null)
+        {
+            Debug.LogError("Player characters and health are required for combat initialization.");
+            return false;
+        }
+        if (!InitializeTeams(playerCharacters, playerHealth, enemyCharacters)) return false;
+        EncounterData = encounterData;
+        return true;
+    }
+
+    private bool InitializeTeams(BaseCharacters[] playerCharacters, int[] playerHealth,
+        BaseCharacters[] enemyCharacters)
+    {
+        var player = PlayerTeamManager.Instance;
+        var enemy = EnemyTeamManager.Instance;
+        if (player == null || enemy == null)
+        {
+            Debug.LogError("Combat requires both player and enemy team managers.");
+            return false;
+        }
+        if (enemyCharacters == null) enemyCharacters = enemy.ConfiguredCharacters;
+        var seen = new HashSet<UnitController>();
+        if (!ValidateTeam(player, playerCharacters, playerHealth, seen) ||
+            !ValidateTeam(enemy, enemyCharacters, null, seen)) return false;
+
+        ApplyTeam(player, playerCharacters, playerHealth);
+        ApplyTeam(enemy, enemyCharacters, null);
+        m_initialized = true;
+        return true;
+    }
+
+    private static bool ValidateTeam(TeamManager team, BaseCharacters[] characters, int[] health,
+        HashSet<UnitController> seen)
+    {
+        var units = team.GetTeam();
+        if (units == null || units.Length == 0 ||
+            (characters != null && characters.Length != units.Length) ||
+            (health != null && health.Length != units.Length))
+        {
+            Debug.LogError($"Team {team.name} must have a nonempty unit array matching its character and health arrays.");
+            return false;
+        }
+        for (int i = 0; i < units.Length; i++)
+        {
+            var unit = units[i];
+            var character = characters != null ? characters[i] : (unit != null ? unit.Character : null);
+            if (unit == null || !seen.Add(unit) || character == null ||
+                character.m_nHealth == 0 || character.m_nHealth > int.MaxValue ||
+                (health != null && (health[i] < 0 || health[i] > (int)character.m_nHealth)))
+            {
+                Debug.LogError($"Team {team.name} has an invalid or duplicate unit, character, maximum health, or current health at slot {i}.");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void ApplyTeam(TeamManager team, BaseCharacters[] characters, int[] health)
+    {
+        var units = team.GetTeam();
+        for (int i = 0; i < units.Length; i++)
+        {
+            var character = characters != null ? characters[i] : units[i].Character;
+            int currentHealth = health != null ? health[i] : (int)character.m_nHealth;
+            units[i].InitializeCharacter(character, currentHealth);
+        }
+    }
+
     void Start()
     {
-        SkillMenuHandler.GetInstance().HideSkillMenu();
+        m_started = true;
+        if (!m_initializationAttempted && !InitializeTeams(null, null, null)) return;
+        if (!m_initialized) return;
+        var menu = SkillMenuHandler.GetInstance();
+        if (menu != null) menu.HideSkillMenu();
         StartTurn();
     }
 
+    private void LateUpdate()
+    {
+        if (!m_initialized || m_completed || PlayerTeamManager.Instance == null || EnemyTeamManager.Instance == null) 
+            return;
+        bool playersDefeated = PlayerTeamManager.Instance.IsDefeatedTeam();
+        bool enemiesDefeated = EnemyTeamManager.Instance.IsDefeatedTeam();
+        if (!playersDefeated && !enemiesDefeated) 
+            return;
+        m_completed = true;
+        m_won = !playersDefeated && enemiesDefeated;
+        if (m_combatResultHandler == null || m_combatResultHandler.gameObject == gameObject)
+        {
+            Debug.LogError("CombatManager requires a separate CombatResultHandler screen to display the outcome.");
+            return;
+        }
+        m_combatResultHandler.ShowResult(this, m_won);
+    }
+
+    internal void ConfirmCombatResult()
+    {
+        if (!m_completed || m_completionReported) return;
+        m_completionReported = true;
+        CombatCompleted?.Invoke(m_won);
+    }
+
+    private bool OutcomePending =>
+        m_initialized 
+        && PlayerTeamManager.Instance != null 
+        && EnemyTeamManager.Instance != null 
+        && (PlayerTeamManager.Instance.IsDefeatedTeam() || EnemyTeamManager.Instance.IsDefeatedTeam());
+
     public void EndTurn()
     {
+        if (!m_initialized || m_completed || OutcomePending) return;
         foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {
             if (unit != null)
@@ -115,6 +243,7 @@ public class CombatManager : MonoBehaviour
 
     public void StartTurn()
     {
+        if (!m_initialized || m_completed || OutcomePending) return;
         EventManager.TriggerEvent(EventNames.EndTurnSetup);
         foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {
@@ -129,6 +258,7 @@ public class CombatManager : MonoBehaviour
             }
         }
 
+        if (m_completed || OutcomePending) return;
         var diceEntries = new List<DiceRollEntry>();
         foreach (var unit in PlayerTeamManager.Instance.GetTeam())
         {

@@ -16,21 +16,134 @@ namespace DungeonDice.Map.Tests
     {
         private const string SceneName = "MapPrototype";
         private const float SettleTimeout = 25f;
+        private Scene m_originalScene;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            m_originalScene = SceneManager.GetActiveScene();
+            if (EventManager.Instance == null) new GameObject("Persistent Events").AddComponent<EventManager>();
             yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
+            Assert.IsTrue(SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName)));
             yield return null;
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            if (DiceManager.Instance != null) Object.DestroyImmediate(DiceManager.Instance.gameObject);
+            if (m_originalScene.IsValid() && m_originalScene.isLoaded) SceneManager.SetActiveScene(m_originalScene);
+            var combat = SceneManager.GetSceneByName("SampleScene");
+            if (combat.isLoaded) yield return SceneManager.UnloadSceneAsync(combat);
             var scene = SceneManager.GetSceneByName(SceneName);
             if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
             if (EventManager.Instance != null) Object.DestroyImmediate(EventManager.Instance.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator DirectMap_StartAndRestart_CreateIndependentParties()
+        {
+            var run = MapRunController.Instance;
+            var first = run.State.Party as PrototypeParty;
+            Assert.IsNotNull(first);
+            Assert.AreEqual(3, first.Members.Count);
+            var member = first.Members[0];
+            member.SetHealth(1);
+            Assert.AreEqual((uint)member.MaxHealth, member.Character.m_nHealth);
+
+            run.RestartRun();
+            yield return null;
+
+            var restarted = run.State.Party as PrototypeParty;
+            Assert.IsNotNull(restarted);
+            Assert.AreNotSame(first, restarted);
+            Assert.AreEqual(restarted.Members[0].MaxHealth, restarted.Members[0].Health);
+            Assert.AreEqual(1, first.Members[0].Health);
+        }
+
+        [UnityTest, Timeout(30000)]
+        public IEnumerator InvalidParty_TransitionRestoresStandInAndMapInput()
+        {
+            var run = MapRunController.Instance;
+            var original = (PrototypeParty)run.State.Party;
+            run.SetParty(new PrototypeParty(new[] { original.Members[0].Character }));
+            var act = ScriptableObject.CreateInstance<ActDefinition>();
+            act.startNode = 0;
+            act.nodes = PrototypeAct.BuildNodes();
+            run.State.EnterAct(act);
+            run.State.MoveTo(2);
+            LogAssert.Expect(LogType.Error, "Team PlayerTeam must have a nonempty unit array matching its character and health arrays.");
+            LogAssert.Expect(LogType.Error, "Combat scene failed to load or initialize; returning to the map stand-in.");
+            run.EnterCurrentNode();
+            Assert.IsTrue(run.CombatHandedOff);
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (run.CombatHandedOff && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsFalse(run.CombatHandedOff);
+            Assert.AreEqual(MapPhase.Combat, run.Phase);
+            Assert.IsFalse(SceneManager.GetSceneByName("SampleScene").isLoaded);
+            Assert.AreEqual(run.gameObject.scene, DiceManager.Instance.gameObject.scene);
+            Assert.IsNotNull(Object.FindFirstObjectByType<CombatStandInScreen>());
+            Object.Destroy(act);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TwoCombats_PreservePartyHealthAndRestoreMapAndDice()
+        {
+            var run = MapRunController.Instance;
+            var party = (PrototypeParty)run.State.Party;
+            var events = EventManager.Instance;
+            var mapScene = run.gameObject.scene;
+            var mapDice = DiceManager.Instance;
+            Assert.IsNotNull(mapDice);
+            var act = ScriptableObject.CreateInstance<ActDefinition>();
+            act.startNode = 0;
+            act.nodes = PrototypeAct.BuildNodes();
+            run.State.EnterAct(act);
+
+            for (int encounter = 0; encounter < 2; encounter++)
+            {
+                run.State.MoveTo(encounter == 0 ? 2 : 5);
+                run.EnterCurrentNode();
+                Assert.IsTrue(run.CombatHandedOff, "The request must be accepted synchronously.");
+                float deadline = Time.realtimeSinceStartup + 15f;
+                while ((CombatManager.Instance == null || !SceneManager.GetSceneByName("SampleScene").isLoaded) &&
+                       Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.IsNotNull(CombatManager.Instance);
+                yield return null;
+                Assert.AreSame(events, EventManager.Instance);
+                Assert.AreNotSame(mapDice, DiceManager.Instance);
+                Assert.AreEqual("SampleScene", DiceManager.Instance.gameObject.scene.name);
+                var combatRequest = CombatManager.Instance.EncounterData as MapCombatRequest;
+                Assert.IsNotNull(combatRequest);
+                Assert.AreSame(party, combatRequest.Party);
+                var players = PlayerTeamManager.Instance.GetTeam();
+                Assert.AreEqual(party.Members[0].Health, players[0].Health);
+                Assert.AreSame(party.Members[0].Character, players[0].Character);
+                players[0].TakeDamage(3);
+                StatusManager.Instance.ApplyStatusEffect(players[0], StatusTypes.Armor, 2);
+                foreach (var enemy in EnemyTeamManager.Instance.GetTeam()) enemy.TakeDamage(1000);
+                LogAssert.Expect(LogType.Warning, "CombatResultScreen needs a button wired to CombatResultHandler.ConfirmResult.");
+                yield return null;
+                var result = Object.FindFirstObjectByType<CombatResultHandler>();
+                Assert.IsNotNull(result);
+                Assert.IsTrue(result.m_winText.gameObject.activeSelf);
+                Assert.IsFalse(result.m_loseText.gameObject.activeSelf);
+                Assert.AreEqual(MapPhase.Combat, run.Phase);
+                Assert.IsTrue(SceneManager.GetSceneByName("SampleScene").isLoaded);
+                result.ConfirmResult();
+
+                deadline = Time.realtimeSinceStartup + 15f;
+                while ((run.Phase == MapPhase.Combat || SceneManager.GetSceneByName("SampleScene").isLoaded) &&
+                       Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.AreEqual(MapPhase.Map, run.Phase);
+                Assert.IsTrue(run.State.CurrentNodeResolved);
+                Assert.IsFalse(SceneManager.GetSceneByName("SampleScene").isLoaded);
+                Assert.IsTrue(mapScene.isLoaded);
+                Assert.AreSame(mapDice, DiceManager.Instance);
+                Assert.AreSame(events, EventManager.Instance);
+                Assert.IsNull(StatusManager.Instance);
+                Assert.AreEqual(party.Members[0].MaxHealth - 3 * (encounter + 1), party.Members[0].Health);
+            }
+            Object.Destroy(act);
         }
 
         [UnityTest, Timeout(120000)]
